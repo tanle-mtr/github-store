@@ -111,6 +111,26 @@ fn fmt_mb(bytes: u64) -> String {
 }
 
 impl Controller {
+    pub fn set_self_update_status_pair(&self, zh: &str, en: &str) {
+        let is_zh = self.state_guard().is_zh();
+        let text = if is_zh {
+            zh.to_string()
+        } else {
+            en.to_string()
+        };
+        self.ui_run(move |ui, _| ui.set_self_update_status_text(text.into()));
+    }
+
+    pub fn set_settings_update_status_pair(&self, zh: &str, en: &str) {
+        let is_zh = self.state_guard().is_zh();
+        let text = if is_zh {
+            zh.to_string()
+        } else {
+            en.to_string()
+        };
+        self.ui_run(move |ui, _| ui.set_settings_self_update_status(text.into()));
+    }
+
     pub fn handle_self_update_action(&self, action: &str) {
         match action {
             "check" => {
@@ -166,7 +186,14 @@ impl Controller {
         }
 
         self.ui_run(move |ui, _| {
-            ui.set_settings_self_update_status("正在检查应用自身更新…".into());
+            ui.set_settings_self_update_status(
+                if ui.global::<crate::Strings>().get_nav_home() == "发现" {
+                    "正在检查应用自身更新…"
+                } else {
+                    "Checking for app updates…"
+                }
+                .into(),
+            );
         });
 
         let api_url = format!("{SELF_LATEST_API}?t={}", chrono::Utc::now().timestamp());
@@ -223,7 +250,12 @@ impl Controller {
         if !is_newer_release(&tag, current_ver) {
             self.ui_run(move |ui, _| {
                 ui.set_settings_self_update_status(
-                    format!("当前已是最新版本（v{current_ver}）").into(),
+                    if ui.global::<crate::Strings>().get_nav_home() == "发现" {
+                        format!("当前已是最新版本（v{current_ver}）")
+                    } else {
+                        format!("Already up to date (v{current_ver})")
+                    }
+                    .into(),
                 );
             });
             if manual {
@@ -273,10 +305,7 @@ impl Controller {
             pick_self_update_asset(&candidates, std::env::consts::OS, std::env::consts::ARCH)
         else {
             self.ui_run(move |ui, _| {
-                ui.set_settings_self_update_status(
-                    format!("发现新版本 {tag}，但暂未找到匹配当前系统的安装包，可前往网页下载")
-                        .into(),
-                );
+                ui.set_settings_self_update_status(if ui.global::<crate::Strings>().get_nav_home() == "发现" { format!("发现新版本 {tag}，但暂未找到匹配当前系统的安装包，可前往网页下载") } else { format!("Version {tag} found, but no matching package for your OS; visit release page") }.into());
             });
             if manual {
                 self.open_url(SELF_RELEASES_PAGE);
@@ -318,13 +347,25 @@ impl Controller {
             } else {
                 notes_short.clone().into()
             });
-            ui.set_self_update_status_text(format!("已为你匹配安装包：{asset_meta}").into());
+            ui.set_self_update_status_text(
+                if ui.global::<crate::Strings>().get_nav_home() == "发现" {
+                    format!("已为你匹配安装包：{asset_meta}")
+                } else {
+                    format!("Matched package: {asset_meta}")
+                }
+                .into(),
+            );
             ui.set_self_update_progress(0.0);
             ui.set_self_update_busy(false);
             ui.set_self_update_ready(false);
             ui.set_show_self_update_dialog(true);
             ui.set_settings_self_update_status(
-                format!("发现新版本 {ver_for_status}，点击查看更新").into(),
+                if ui.global::<crate::Strings>().get_nav_home() == "发现" {
+                    format!("发现新版本 {ver_for_status}，点击查看更新")
+                } else {
+                    format!("New version {ver_for_status} available")
+                }
+                .into(),
             );
         });
     }
@@ -332,7 +373,14 @@ impl Controller {
     async fn finish_check_failed(&self, manual: bool, reason: &str) {
         let reason_s = reason.to_string();
         self.ui_run(move |ui, _| {
-            ui.set_settings_self_update_status(format!("检查更新未完成：{reason_s}").into());
+            ui.set_settings_self_update_status(
+                if ui.global::<crate::Strings>().get_nav_home() == "发现" {
+                    format!("检查更新未完成：{reason_s}")
+                } else {
+                    format!("Update check failed: {reason_s}")
+                }
+                .into(),
+            );
         });
         if manual {
             self.toast_pair(
@@ -367,7 +415,15 @@ impl Controller {
             ui.set_self_update_busy(true);
             ui.set_self_update_ready(false);
             ui.set_self_update_progress(0.0);
-            ui.set_self_update_status_text("正在连接下载源…".into());
+            let is_zh = ui.global::<crate::Strings>().get_nav_home() == "发现";
+            ui.set_self_update_status_text(
+                if is_zh {
+                    "正在连接下载源…"
+                } else {
+                    "Connecting to download source…"
+                }
+                .into(),
+            );
             ui.set_show_self_update_dialog(true);
         });
 
@@ -398,7 +454,12 @@ impl Controller {
                 } else {
                     format!("下载源切换重试（第 {} 个镜像）…", idx + 1)
                 };
-                c.ui_run(move |ui, _| ui.set_self_update_status_text(status.into()));
+                let en_status = if idx == 0 {
+                    "Downloading update package…".to_string()
+                } else {
+                    format!("Retrying via mirror #{}…", idx + 1)
+                };
+                c.ui_run(move |ui, _| { let is_zh = ui.global::<crate::Strings>().get_nav_home() == "发现"; ui.set_self_update_status_text(if is_zh { status } else { en_status }.into()); });
 
                 match c.download_one_asset(&client, url, &target, asset_size).await {
                     Ok(bytes) => {
@@ -424,14 +485,14 @@ impl Controller {
                 }
                 c.ui_run(move |ui, _| {
                     ui.set_self_update_busy(false);
-                    ui.set_self_update_status_text(format!("下载未完成：{err_msg}。可点击重试或在浏览器下载。").into());
+                    ui.set_self_update_status_text(if ui.global::<crate::Strings>().get_nav_home() == "发现" { format!("下载未完成：{err_msg}。可点击重试或在浏览器下载。") } else { format!("Download failed: {err_msg}. Retry or download from the release page.") }.into());
                     ui.set_show_self_update_dialog(true);
                 });
                 return;
             }
 
             // Optional SHA256SUMS verification (best-effort fetch, strict on mismatch).
-            c.ui_run(|ui, _| ui.set_self_update_status_text("正在校验安装包完整性（SHA-256）…".into()));
+            c.set_self_update_status_pair("正在校验安装包完整性（SHA-256）…", "Verifying package integrity (SHA-256)…");
             let sums_url = asset_url.rsplit_once('/').map(|(base, _)| format!("{base}/SHA256SUMS.txt")).unwrap_or_default();
             if !sums_url.is_empty() {
                 let sums_cands = c.inner.mirrors.candidate_urls(&sums_url, &mirror_id).await;
@@ -459,7 +520,7 @@ impl Controller {
                                             }
                                             c.ui_run(|ui, _| {
                                                 ui.set_self_update_busy(false);
-                                                ui.set_self_update_status_text("SHA-256 校验不匹配，已删除异常文件并阻止安装！请重试。".into());
+                                                ui.set_self_update_status_text(if ui.global::<crate::Strings>().get_nav_home() == "发现" { "SHA-256 校验不匹配，已删除异常文件并阻止安装！请重试。" } else { "SHA-256 mismatch! Blocked unsafe file. Please retry." }.into());
                                             });
                                             return;
                                         } else {
@@ -486,7 +547,7 @@ impl Controller {
                 ui.set_self_update_busy(false);
                 ui.set_self_update_ready(true);
                 ui.set_self_update_progress(1.0);
-                ui.set_self_update_status_text("安装包已下载并通过校验！点击“立即安装并重启”完成更新。".into());
+                ui.set_self_update_status_text(if ui.global::<crate::Strings>().get_nav_home() == "发现" { "安装包已下载并通过校验！点击“立即安装并重启”完成更新。" } else { "Package downloaded and verified! Click Install & restart to finish." }.into());
             });
             c.toast_pair("新版本安装包已下载完成", "Update package downloaded");
 
@@ -534,17 +595,28 @@ impl Controller {
             written += bytes.len() as u64;
             if last_tick.elapsed() >= Duration::from_millis(260) {
                 last_tick = Instant::now();
-                let pct_text = if expected_size > 0 {
+                let pct = ((written as f64 / expected_size.max(1) as f64) * 100.0)
+                    .min(100.0)
+                    .round() as u32;
+                let zh_pct = if expected_size > 0 {
                     format!(
                         "正在下载更新… {}%（{} / {} MB）",
-                        ((written as f64 / expected_size as f64) * 100.0)
-                            .min(100.0)
-                            .round() as u32,
+                        pct,
                         fmt_mb(written),
                         fmt_mb(expected_size)
                     )
                 } else {
                     format!("正在下载更新… 已下载 {} MB", fmt_mb(written))
+                };
+                let en_pct = if expected_size > 0 {
+                    format!(
+                        "Downloading update… {}% ({} / {} MB)",
+                        pct,
+                        fmt_mb(written),
+                        fmt_mb(expected_size)
+                    )
+                } else {
+                    format!("Downloading update… {} MB", fmt_mb(written))
                 };
                 let progress = if expected_size > 0 {
                     (written as f32 / expected_size as f32).clamp(0.0, 0.99)
@@ -553,7 +625,8 @@ impl Controller {
                 };
                 self.ui_run(move |ui, _| {
                     ui.set_self_update_progress(progress);
-                    ui.set_self_update_status_text(pct_text.into());
+                    let is_zh = ui.global::<crate::Strings>().get_nav_home() == "发现";
+                    ui.set_self_update_status_text(if is_zh { zh_pct } else { en_pct }.into());
                 });
             }
         }
@@ -592,7 +665,12 @@ impl Controller {
         self.ui_run(|ui, _| {
             ui.set_self_update_busy(true);
             ui.set_self_update_status_text(
-                "正在启动安装程序并自动重启应用，即将退出当前窗口…".into(),
+                if ui.global::<crate::Strings>().get_nav_home() == "发现" {
+                    "正在启动安装程序并自动重启应用，即将退出当前窗口…"
+                } else {
+                    "Launching installer and restarting the app…"
+                }
+                .into(),
             );
             ui.set_show_self_update_dialog(true);
         });
@@ -611,10 +689,7 @@ impl Controller {
             Ok(Err(e)) => {
                 self.ui_run(move |ui, _| {
                     ui.set_self_update_busy(false);
-                    ui.set_self_update_status_text(
-                        format!("自动重启脚本启动失败：{e}。安装包已保存在下载目录，可手动运行。")
-                            .into(),
-                    );
+                    ui.set_self_update_status_text(if ui.global::<crate::Strings>().get_nav_home() == "发现" { format!("自动重启脚本启动失败：{e}。安装包已保存在下载目录，可手动运行。") } else { format!("Could not auto-launch installer: {e}. Package saved for manual install.") }.into());
                 });
                 self.toast_pair(
                     "自动安装未能启动，已打开安装包位置",

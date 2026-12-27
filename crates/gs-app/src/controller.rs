@@ -658,10 +658,13 @@ impl Controller {
                 }
                 st.push_all_repo_models(ui, &ctrl.inner.avatars);
             }
+            let ann_hidden = { ctrl.state_guard().home_ann_hidden };
             if let Some((t, b)) = ann_data {
-                ui.set_home_ann_title(t.into());
-                ui.set_home_ann_body(b.into());
-                ui.set_home_show_ann(true);
+                if !ann_hidden {
+                    ui.set_home_ann_title(t.into());
+                    ui.set_home_ann_body(b.into());
+                    ui.set_home_show_ann(true);
+                }
             }
             ui.set_home_loading(false);
         });
@@ -1615,6 +1618,7 @@ impl Controller {
     }
 
     pub fn load_readme_images(&self, images: Vec<(usize, String)>) {
+        let session_id = self.state_guard().detail_session;
         for (idx, url) in images.into_iter().take(36) {
             self.bg(move |c| async move {
                 let client = c.inner.http.client();
@@ -1649,6 +1653,10 @@ impl Controller {
 
                 if let Ok(Some((sl_img, disp_h))) = res {
                     c.ui_run(move |ui, ctrl| {
+                        let cur_seq = ctrl.state_guard().detail_session;
+                        if cur_seq != session_id {
+                            return;
+                        }
                         let blocks = {
                             let mut st = ctrl.state_guard();
                             if let Some(b) = st.readme_blocks.get_mut(idx) {

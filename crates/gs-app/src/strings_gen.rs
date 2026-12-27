@@ -340,4 +340,5 @@ pub fn apply_strings(ui: &crate::AppWindow, lang: Language) {
     g.set_later_remind(s("稍后提醒", "Later", lang));
     g.set_ignore_version(s("忽略此版本", "Skip version", lang));
     g.set_view_release_page(s("查看 Release 详情", "Release notes", lang));
+    g.set_self_update_hint(s("发现适用于你当前系统的新版本安装包（支持镜像加速下载与 SHA-256 完整性校验）：", "A new release matching your OS and CPU is available (mirrored download + SHA-256 verification):", lang));
 }

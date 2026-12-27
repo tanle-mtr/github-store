@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GitHub Store Rust — 使用与开发文档</title>
+  <meta name="description" content="GitHub Store 纯 Rust 重写版官方文档：安装、自动翻译、256 线程下载、应用内自动更新、架构与构建指南。" />
+  <meta name="theme-color" content="#6750A4" />
+  <link rel="icon" type="image/png" href="assets/icon_preview_512.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="layout">
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <img src="assets/icon_preview_512.png" alt="GitHub Store 图标" />
+      <div><div class="brand-title">GitHub Store</div><div class="brand-sub">Pure Rust Edition · 文档</div></div>
+    </div>
+
+    <div class="nav-group">开始使用</div>
+    <a class="nav-link active" href="#overview" data-nav="overview"><span class="ico">✦</span>项目概览</a>
+    <a class="nav-link" href="#install" data-nav="install"><span class="ico">⬇</span>下载与安装</a>
+    <a class="nav-link" href="#quickstart" data-nav="quickstart"><span class="ico">▶</span>快速开始</a>
+    <a class="nav-link" href="#faq" data-nav="faq"><span class="ico">?</span>常见问题 FAQ</a>
+
+    <div class="nav-group">核心功能</div>
+    <a class="nav-link" href="#discover" data-nav="discover"><span class="ico">◈</span>发现页与智能匹配</a>
+    <a class="nav-link" href="#translate" data-nav="translate"><span class="ico">文</span>详情自动翻译</a>
+    <a class="nav-link" href="#autoupdate" data-nav="autoupdate"><span class="ico">↻</span>应用内自动更新</a>
+    <a class="nav-link" href="#auth" data-nav="auth"><span class="ico">⚿</span>授权、安全与隐私</a>
+
+    <div class="nav-group">开发者</div>
+    <a class="nav-link" href="#architecture" data-nav="architecture"><span class="ico">▤</span>工程架构</a>
+    <a class="nav-link" href="#develop" data-nav="develop"><span class="ico">⌘</span>构建与贡献</a>
+    <a class="nav-link" href="#sponsor" data-nav="sponsor"><span class="ico">♥</span>支持作者</a>
+
+    <div class="sidebar-foot">
+      <strong>当前版本 v1.1.1</strong>
+      Apache-2.0 · 100% Pure Rust<br />
+      <div class="row">
+        <a href="https://github.com/tanle-mtr/github-store" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
+        <button class="icon-btn" id="themeBtnSide" title="切换深浅色" aria-label="切换深浅色" style="width:32px;height:32px;font-size:14px">◐</button>
+      </div>
+    </div>
+  </aside>
+  <div class="drawer-overlay" id="drawerOverlay"></div>
+
+  <!-- Main -->
+  <div>
+    <header class="topbar">
+      <button class="menu-btn" id="menuBtn" aria-label="打开菜单">☰</button>
+      <div class="crumb" id="crumb">项目概览 <span>GitHub Store Rust Docs</span></div>
+      <div class="spacer"></div>
+      <button class="search-trigger" id="searchBtn" aria-label="搜索文档">
+        <span>⌕</span><span class="stxt">搜索文档…</span><span class="kbd">Ctrl K</span>
+      </button>
+      <a class="btn sm primary" href="https://github.com/tanle-mtr/github-store/releases/latest" target="_blank" rel="noopener">下载软件</a>
+      <button class="icon-btn" id="themeBtn" title="切换深浅色" aria-label="切换深浅色">◐</button>
+    </header>
+
+    <main><div class="content">
+
+      <!-- ============ OVERVIEW ============ -->
+      <section class="doc-section" id="overview">
+        <div class="hero">
+          <div class="hero-top">
+            <img src="assets/icon_preview_512.png" alt="应用图标" />
+            <div>
+              <div class="section-kicker">100% PURE RUST · NATIVE GUI</div>
+              <h1>把整个 GitHub<br />装进你的应用商店</h1>
+              <p class="lead">原 GitHub Store（现 Komi Store）的纯 Rust 跨平台重写版。原生 Slint 界面、无 WebView / Electron、免费详情自动翻译、最高 256 线程镜像下载、正式安装包与自动应用内更新。</p>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge p">v1.1.1 正式版</span>
+            <span class="badge">Windows / macOS / Linux / Android</span>
+            <span class="badge">Slint 1.19 原生 GUI</span>
+            <span class="badge">Apache-2.0</span>
+            <span class="badge">云端 CI 全绿</span>
+          </div>
+          <div class="cta-row">
+            <a class="btn primary" href="https://github.com/tanle-mtr/github-store/releases/latest" target="_blank" rel="noopener">⬇ 立即下载安装包</a>
+            <a class="btn" href="#install">阅读安装指南</a>
+            <a class="btn" href="https://github.com/tanle-mtr/github-store" target="_blank" rel="noopener">GitHub 源码 ↗</a>
+          </div>
+        </div>
+
+        <h2>为什么重写？</h2>
+        <p>原版是 Kotlin Multiplatform + Compose Multiplatform 应用（Android 与桌面三平台），体量庞大、依赖 JVM / WebView 运行时。本仓库用 Rust 从领域算法到图形界面完整重铸：核心层与平台安装层解耦，分发单个原生可执行文件，安装包最小仅约 10 MB。</p>
+        <div class="grid cols-3">
+          <div class="card"><div class="stat">256</div><div class="stat-label">单任务最大下载线程数，1–256 可调 + 跨重启断点续传</div></div>
+          <div class="card"><div class="stat">100%</div><div class="stat-label">纯 Rust 代码（领域 / 网络 / 存储 / 下载 / 安装 / GUI）</div></div>
+          <div class="card"><div class="stat">0</div><div class="stat-label">WebView、Electron、JVM 与黑控制台窗口</div></div>
+        </div>
+
+        <h2>核心能力一览</h2>
+        <div class="grid cols-2">
+          <div class="card"><h3><span class="ico">◈</span>发现页精准推荐</h3><p>默认高亮并锁定你当前的系统芯片，只推荐带本机平台安装包的项目；跨货架严格去重，点刷新轮换精选页码。</p></div>
+          <div class="card"><h3><span class="ico">文</span>详情自动翻译</h3><p>自动识别系统语言，Bing 免费 LLM 通道优先、MyMemory 官方免费 API 兜底，代码与图片块原样保留，SQLite 本地缓存。</p></div>
+          <div class="card"><h3><span class="ico">↻</span>应用内自动更新</h3><p>启动静默检查新版，镜像加速下载 + SHA-256 校验，隐藏后台脚本静默安装并自动重启新版。</p></div>
+          <div class="card"><h3><span class="ico">⚡</span>智能资产匹配</h3><p>移植原版平台/架构识别、SemVer/CalVer 版本比较、Monorepo 版本线与变体指纹，自动跳过校验文件与调试符号包。</p></div>
+          <div class="card"><h3><span class="ico">⚿</span>预选权限授权</h3><p>GitHub Token 生成链接已自动勾选 <code>repo, read:user, user:email, gist</code>，另支持 Device Flow 与 OAuth 预填 scope。</p></div>
+          <div class="card"><h3><span class="ico">◉</span>多源 Forge</h3><p>GitHub 官方目录后端与 REST API 双通道自动回退，同时支持 Codeberg 与自建 Forgejo / Gitea 实例。</p></div>
+        </div>
+
+        <h2>实机界面</h2>
+        <div class="shots">
+          <figure class="shot"><img src="assets/screenshots/home.png" alt="发现首页" loading="lazy" /><figcaption>发现首页 · 按当前系统精选、跨货架零重复</figcaption></figure>
+          <figure class="shot"><img src="assets/screenshots/details_readme.png" alt="详情页" loading="lazy" /><figcaption>应用详情 · README 渲染与智能推荐安装包</figcaption></figure>
+          <figure class="shot"><img src="assets/screenshots/details_releases.png" alt="版本列表" loading="lazy" /><figcaption>全部版本与安装包浏览器</figcaption></figure>
+          <figure class="shot"><img src="assets/screenshots/settings_256.png" alt="256 线程设置" loading="lazy" /><figcaption>设置 · 256 线程、自动翻译与主题</figcaption></figure>
+          <figure class="shot"><img src="assets/screenshots/login_dialog.png" alt="预选权限登录" loading="lazy" /><figcaption>登录 · Token 权限已由应用预先勾好</figcaption></figure>
+          <figure class="shot"><img src="assets/screenshots/donate_qr.png" alt="应用内赞赏" loading="lazy" /><figcaption>应用内「支持作者」内嵌赞赏码</figcaption></figure>
+        </div>
+      </section>
+
+      <!-- ============ INSTALL ============ -->
+      <section class="doc-section" id="install">
+        <div class="section-kicker">GETTING STARTED</div>
+        <h1>下载与安装</h1>
+        <p>所有正式版本由 GitHub Actions 云端编译、签名与校验，统一发布在 <a href="https://github.com/tanle-mtr/github-store/releases/latest" target="_blank" rel="noopener">Releases 最新发行版</a>。每个发行版都附带 <code>SHA256SUMS.txt</code> 校验清单。</p>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>平台</th><th>推荐文件</th><th>安装方式</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Windows 10/11 x64</strong></td><td><code>github-store-setup-windows-x86_64.exe</code></td><td>双击中文安装向导，免管理员权限；自动创建开始菜单/桌面快捷方式、卸载程序与 <code>githubstore://</code> 协议</td></tr>
+            <tr><td>Windows 便携版</td><td><code>github-store-windows-x86_64.zip</code></td><td>解压到固定目录运行 <code>github-store.exe</code>（不要用压缩包工具临时目录直接运行）</td></tr>
+            <tr><td><strong>macOS Apple Silicon (M 系列)</strong></td><td><code>github-store-macos-arm64.dmg</code> / <code>.zip</code></td><td>打开 DMG 将 <code>GitHub Store.app</code> 拖入「应用程序」</td></tr>
+            <tr><td>macOS Intel</td><td><code>github-store-macos-x86_64.dmg</code> / <code>.zip</code></td><td>同上</td></tr>
+            <tr><td><strong>Linux Debian/Ubuntu</strong></td><td><code>github-store-linux-x86_64.deb</code></td><td><code>sudo dpkg -i github-store-linux-x86_64.deb</code></td></tr>
+            <tr><td>Linux 通用</td><td><code>github-store-linux-x86_64.tar.gz</code></td><td>解压、<code>chmod +x github-store</code> 后直接运行</td></tr>
+            <tr><td><strong>Android 8.0+</strong></td><td><code>github-store-android-universal.apk</code></td><td>含 <code>arm64-v8a</code> 与 <code>x86_64</code> 双架构原生库，正式发布密钥签名</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2>Windows 安装说明</h2>
+        <div class="steps">
+          <div class="step"><div><h4>下载 <code>setup.exe</code> 安装包</h4><p>约 10.7 MB，默认安装到 <code>%LOCALAPPDATA%\GitHubStore</code>，全程不需要管理员权限，也不会修改系统代理。</p></div></div>
+          <div class="step"><div><h4>首次打开如出现 SmartScreen 蓝色提示</h4><p>开源项目未购买商业代码签名证书，点「更多信息」→「仍要运行」即可。其后 Windows 会记住此应用。</p></div></div>
+          <div class="step"><div><h4>免黑窗与后续自动更新</h4><p>GUI 使用 Windows 图形子系统编译，双击不再弹出黑色终端；装上 v1.1.0 及以后版本，之后的升级可通过软件内「应用内自动更新」一键完成。</p></div></div>
+        </div>
+
+        <h2>macOS / Linux 首次运行</h2>
+        <div class="callout warn"><strong>macOS Gatekeeper</strong><p>应用使用 ad-hoc 签名，若提示「无法验证开发者」，可右键「打开」，或执行：<code>xattr -dr com.apple.quarantine "/Applications/GitHub Store.app"</code></p></div>
+        <p>Linux 从源码编译需要 Slint / winit 的 X11 与 Wayland 开发库（完整包名见 CI 配置）；使用 <code>.deb</code> 或 <code>.tar.gz</code> 预编译包则无需编译工具链。</p>
+
+        <h2>校验下载完整性</h2>
+        <div class="code-wrap"><pre>sha256sum -c SHA256SUMS.txt</pre><button class="copy-btn">复制</button></div>
+        <p>Windows PowerShell 可用 <code>Get-FileHash &lt;文件名&gt; -Algorithm SHA256</code> 与清单逐项对照。</p>
+
+        <h2>卸载</h2>
+        <p><strong>Windows</strong>：开始菜单「卸载 GitHub Store」，或系统「设置 → 应用 → 已安装的应用」卸载；安装器仅清理自己写入的程序文件、快捷方式与注册表项，绝不删除你的下载目录与数据库。<br />
+        <strong>macOS</strong>：把 <code>GitHub Store.app</code> 拖到废纸篓。<br />
+        <strong>Linux</strong>：<code>sudo dpkg -r github-store</code>（deb）或删除解压目录。</p>
+      </section>
+
+      <!-- ============ QUICKSTART ============ -->
+      <section class="doc-section" id="quickstart">
+        <div class="section-kicker">TOUR</div>
+        <h1>快速开始</h1>
+        <div class="steps">
+          <div class="step"><div><h4>打开即见适配当前系统的精品应用</h4><p>发现页默认高亮你的系统芯片（Windows 电脑上「Windows」高亮），只展示确实提供该系统安装包的项目；三个货架互不复重，点「刷新」轮换新精选页。</p></div></div>
+          <div class="step"><div><h4>搜索任何开源神器</h4><p>支持关键词、<code>owner/repo</code>、粘贴 GitHub 仓库链接直解；可按平台、排序与来源（GitHub / Codeberg / 自建 Forgejo）切换，并自动记忆搜索历史与热门词。</p></div></div>
+          <div class="step"><div><h4>查看详情与自动翻译</h4><p>自动匹配最适合当前系统与 CPU 架构的安装包，展示版本列表与资产大小/下载数/SHA-256；README 自动翻译为系统语言，可一键切回原文。</p></div></div>
+          <div class="step"><div><h4>高速下载、校验与安装</h4><p>在「设置」把线程数调到最高 256（默认 8），支持暂停、恢复、跨重启断点续传、镜像自动切换与 SHA-256 校验；下载后可静默安装或仅下载。</p></div></div>
+          <div class="step"><div><h4>收藏、合集与账号同步</h4><p>收藏夹、自定义合集、最近浏览、本机已安装软件扫描匹配与 Starred 导入全部持久化在 SQLite；登录 GitHub 后可同步 Starred 与发表评分评论。</p></div></div>
+        </div>
+        <div class="callout tip"><strong>小技巧</strong><p>在「设置 → 外观」可在浅色 / 深色 / AMOLED 纯黑主题与 6 种强调色间即时切换，界面支持中英双语；顶部和侧边栏可随时手动检查应用自身更新。</p></div>
+      </section>
+
+      <!-- ============ DISCOVER ============ -->
+      <section class="doc-section" id="discover">
+        <div class="section-kicker">DISCOVERY ENGINE</div>
+        <h1>发现页与智能匹配</h1>
+        <h2>数据源与去重</h2>
+        <p>发现页由官方轮换精选目录 <code>/v1/feed</code>（按页码轮换、质量高、自带各平台安装包标志）打底，再结合 <code>/v1/categories/{trending,new-releases,most-popular}/{platform}</code> 分类榜与 <code>/v1/topics/.../{platform}</code> 主题专区：</p>
+        <ul>
+          <li><strong>平台适配</strong>：依据 <code>hasInstallersWindows/Macos/Linux/Android</code> 与 <code>platformReleases</code> 标签严格筛选，确保「Windows」视图中的项目确实有 Windows 安装包。</li>
+          <li><strong>跨货架全局去重</strong>：以 <code>host + full_name</code> 为唯一键，一个仓库在整个发现页最多出现一次。</li>
+          <li><strong>刷新可见变化</strong>：每次刷新推进精选目录页码游标，配合加载态禁用连点、请求序号防旧响应覆盖，以及完成提示。</li>
+          <li><strong>公告关闭与主题收起</strong>：公告「×」关闭后在当前会话不再复现；再点一次已选中的主题标签可收起主题货架。</li>
+        </ul>
+
+        <h2>智能安装包匹配</h2>
+        <p>核心算法移植自上游 Apache-2.0 的 Komi Store 领域层并配单元测试，位于 <code>crates/gs-domain/src/utils/</code>：</p>
+        <div class="grid cols-2">
+          <div class="card"><h3>AssetPlatform &amp; ArchMatcher</h3><p>识别 Windows / macOS / Linux / Android，覆盖 <code>.exe / .msi / .dmg / .pkg / .AppImage / .deb / .apk / .zip</code> 及 <code>x86_64 / aarch64 / armv7</code> 架构词。</p></div>
+          <div class="card"><h3>AssetSelector &amp; AssetFilter</h3><p>按平台、架构、安装包扩展名优先级综合评分，自动跳过 <code>sha256 / checksum / sig / debug / symbols / source</code> 等辅助文件。</p></div>
+          <div class="card"><h3>VersionMath &amp; ReleaseLines</h3><p>SemVer / CalVer / 预发布标记 / 哈希尾缀 / 时间戳追踪标签比较，并为 Monorepo 多应用仓库分离版本线。</p></div>
+          <div class="card"><h3>AssetVariant &amp; UpdateVerdict</h3><p>变体指纹追踪安装来源（便携包 / 安装包 / 特定构建变体），升级时避免把用户从 MSI 悄悄换成 ZIP 或错配架构。</p></div>
+        </div>
+
+        <h2>256 线程下载引擎</h2>
+        <ul>
+          <li>单任务连接数 <strong>1–256</strong> 可调（设置滑块 + 4/8/16/32/64/128/256 快捷预设），大文件自适应分块、小文件不浪费请求。</li>
+          <li>独立连接池（每主机最多 256 空闲连接）、专用无总超时流式客户端（只检测单块读取停滞）。</li>
+          <li><code>.gsparts</code> 分块进度落盘，支持<strong>跨重启断点续传</strong>与秒级暂停 / 恢复 / 取消。</li>
+          <li>镜像服务实时拉取官方健康状态，自动测速与失败回退直连（含 <code>gh-proxy</code>、<code>jsdelivr</code> 等候选），并复用 CDN 签名链接。</li>
+          <li>下载完成后自动校验 SHA-256 摘要，校验失败自动阻断安装。</li>
+        </ul>
+      </section>
+
+      <!-- ============ TRANSLATE ============ -->
+      <section class="doc-section" id="translate">
+        <div class="section-kicker">AUTO TRANSLATION</div>
+        <h1>详情自动翻译</h1>
+        <p>打开任意应用详情后，系统通过 <code>sys-locale</code> 读取当前操作系统区域设置（如 <code>zh-CN</code>、<code>ja-JP</code>、<code>en-US</code>），在后台自动把 README 与版本更新日志翻译为目标语言：先秒开原文，译文就绪后无感替换；点击「查看原文 / 查看译文」随时切换。</p>
+
+        <h2>免费引擎选型（全部实测）</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>引擎</th><th>需要 API Key</th><th>国内直连</th><th>额度与特点</th><th>角色</th></tr></thead>
+          <tbody>
+            <tr><td><strong>微软 Bing 网页翻译</strong><br /><code>cn.bing.com/ttranslatev3</code></td><td>否（自动抓取并刷新 1 小时临时令牌）</td><td>✅ HTTP 200</td><td><code>usedLLM: true</code> 大模型增强，多段落换行保留，自带源语言检测</td><td><strong>默认主通道</strong></td></tr>
+            <tr><td><strong>MyMemory 官方免费 API</strong></td><td>否（填邮箱提额）</td><td>✅ HTTP 200</td><td>匿名约 5,000 字符/天；设置页填邮箱 <code>de</code> 参数后约 50,000 字符/天</td><td><strong>自动兜底</strong></td></tr>
+            <tr><td>自定义 LibreTranslate</td><td>视自建实例而定</td><td>自建则通</td><td>设置页填地址即可<strong>优先使用</strong></td><td>可选</td></tr>
+            <tr><td>Google gtx / 公共 LibreTranslate 镜像</td><td>—</td><td>❌ 000 / 403</td><td>实测大陆直连失败或 Cloudflare 403，未作为默认</td><td>未采用</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2>工程细节</h2>
+        <ul>
+          <li><strong>结构完整保留</strong>：仅翻译标题、段落、引用与列表文本块；代码块、分割线、图片块不参与翻译，已异步加载的 README 图片按索引自动对齐到译文视图。</li>
+          <li><strong>防回翻</strong>：源语言与目标语言相同时自动跳过，避免「中文 → 中文」机翻破坏排版。</li>
+          <li><strong>防串页</strong>：详情页会话代次递增，快速连续打开多个仓库时，旧页面的慢翻译不会覆盖新页面。</li>
+          <li><strong>SQLite 本地缓存</strong>：按内容哈希 + 目标语言缓存译文，45 天滚动清理，再次打开零流量秒显。</li>
+        </ul>
+        <p>在「设置 → 详情自动翻译」可关闭自动翻译、填入 MyMemory 提额邮箱或指定 LibreTranslate 服务地址。</p>
+      </section>
+
+      <!-- ============ AUTOUPDATE ============ -->
+      <section class="doc-section" id="autoupdate">
+        <div class="section-kicker">SELF UPDATE</div>
+        <h1>应用内自动更新</h1>
+        <p>从 v1.1.0 起，软件具备完整的自更新闭环（实现于 <code>crates/gs-app/src/self_update.rs</code>），不再需要手动刷 Release 页面。</p>
+        <div class="steps">
+          <div class="step"><div><h4>检查新版本</h4><p>启动约 5 秒后静默请求 <code>api.github.com/repos/tanle-mtr/github-store/releases/latest</code>，使用 <code>VersionMath</code> 做语义版本比较；也可在设置页点「检查应用更新」立即检查。选择「忽略此版本」后不再自动提示。</p></div></div>
+          <div class="step"><div><h4>匹配当前系统安装包</h4><p>Windows x64 优先 <code>setup.exe</code> NSIS 安装包（无则回退便携 <code>.zip</code>）；macOS 按 ARM/Intel 选对应 <code>.zip</code> App 包；Linux 优先免 root 的 <code>.tar.gz</code>（兜底 <code>.deb</code>）；Android 选 <code>.apk</code>。</p></div></div>
+          <div class="step"><div><h4>镜像加速下载 + 进度展示</h4><p>复用镜像候选列表自动切换失败源，流式下载实时展示百分比、已下载大小与速度反馈，单块读取停滞 30 秒自动换源。</p></div></div>
+          <div class="step"><div><h4>SHA-256 完整性校验</h4><p>自动拉取发行版 <code>SHA256SUMS.txt</code> 比对哈希；若不匹配则删除异常安装包并阻止安装，绝不执行被篡改的文件。</p></div></div>
+          <div class="step"><div><h4>静默安装并重启</h4><p>当前进程退出后，隐藏后台脚本（Windows 使用 PowerShell <code>-EncodedCommand</code> + <code>CREATE_NO_WINDOW</code>，全程无黑窗）等待 1.8 秒释放文件锁，以 <code>/S</code> 静默安装新版并自动启动；macOS/Linux 通过后台 shell 脚本就地替换 App 或二进制并重启。</p></div></div>
+        </div>
+        <div class="callout"><strong>为什么 v1.1.0 还需要手动装一次？</strong><p>自更新能力从 v1.1.0 才开始内置，旧版无法自动获得新功能。安装 v1.1.0 / v1.1.1 后，未来所有升级都能在软件内一键完成。</p></div>
+      </section>
+
+      <!-- ============ AUTH ============ -->
+      <section class="doc-section" id="auth">
+        <div class="section-kicker">SECURITY &amp; PRIVACY</div>
+        <h1>授权、安全与隐私</h1>
+        <h2>已帮用户选好权限的 Token 生成链接</h2>
+        <p>打开「登录 GitHub」弹窗，直接点击预选权限链接，GitHub 官方页面会自动勾选 <code>repo</code>、<code>read:user</code>、<code>user:email</code>、<code>gist</code>，你只需拉到底点一次 <strong>Generate token</strong>，复制粘贴回应用即可：</p>
+        <div class="code-wrap"><pre>https://github.com/settings/tokens/new?scopes=repo%2Cread%3Auser%2Cuser%3Aemail%2Cgist&amp;description=GitHub%20Store%20(Rust)%20API%20Token</pre><button class="copy-btn">复制</button></div>
+        <ul>
+          <li><strong>OAuth 预填权限链接</strong>：同样自动带上 <code>scope</code> 参数，支持 <code>githubstore://auth?handoff=...</code> 回调一键兑换（Windows 自动注册用户级协议关联，无需管理员权限）。</li>
+          <li><strong>Device Flow 设备码登录</strong>：浏览器输入 8 位验证码，权限由 OAuth 应用预设；直连失败自动回退官方后端通道。</li>
+        </ul>
+
+        <h2>凭据与网络安全</h2>
+        <div class="grid cols-2">
+          <div class="card"><h3>AES-256-GCM 令牌保险柜</h3><p>GitHub 与各 Forge 的 Token 加密落盘在本地独立凭据文件中，UI 列表掩码显示，绝不上传第三方服务器。</p></div>
+          <div class="card"><h3>按域名精准注入</h3><p><code>Authorization</code> 头只附加到匹配目标主机的 HTTPS 请求；跨主机重定向与镜像下载自动剥离 Token，防止凭据泄漏到镜像站。</p></div>
+          <div class="card"><h3>不碰系统代理</h3><p>HTTP 客户端默认 <code>.no_proxy()</code> 并使用系统根证书库（兼容常见本地加速工具的证书）；仅当你主动在设置中开启代理时，才在进程内使用 HTTP / SOCKS5 代理。</p></div>
+          <div class="card"><h3>下载安全</h3><p>便携 ZIP 解压内置 Zip Slip 路径穿越防护，安装器仅清理自身标记的安全托管目录，SHA-256 校验护航每个安装包与自更新包。</p></div>
+        </div>
+
+        <h2>本地数据目录</h2>
+        <ul>
+          <li><strong>Windows</strong>：<code>%LOCALAPPDATA%\GitHubStore-Rust\</code>（SQLite WAL 数据库、加密凭据、头像缓存、日志）</li>
+          <li><strong>macOS</strong>：<code>~/Library/Application Support/GitHubStore-Rust/</code></li>
+          <li><strong>Linux</strong>：<code>~/.local/share/GitHubStore-Rust/</code> 或对应 XDG 数据目录</li>
+          <li><strong>默认下载目录</strong>：<code>~/Downloads/GitHubStore/Downloads</code>（可在设置页更改）</li>
+        </ul>
+      </section>
+
+      <!-- ============ ARCHITECTURE ============ -->
+      <section class="doc-section" id="architecture">
+        <div class="section-kicker">UNDER THE HOOD</div>
+        <h1>工程架构</h1>
+        <p>整个项目是一个 Cargo Workspace，六个 crate 职责分明，核心下载/Forge 逻辑与平台安装层完全解耦：</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Crate</th><th>职责</th></tr></thead>
+          <tbody>
+            <tr><td><code>gs-domain</code></td><td>领域模型、<code>RepoIdCodec</code>、<code>AssetPlatform</code> / <code>AssetArchitectureMatcher</code> / <code>AssetSelector</code>、<code>VersionMath</code>、<code>ReleaseLines</code>、<code>AssetVariant</code>、<code>AssetOwnership</code>、<code>UpdateVerdict</code>、镜像重写器与首页货架去重纯函数</td></tr>
+            <tr><td><code>gs-forge</code></td><td><code>HttpContext</code>（rustls 原生根证书、指数退避、按域注入 Token）、GitHub 客户端 + 官方目录后端双通道、Forgejo/Codeberg 客户端、三种登录、评论 API、镜像测速、<code>translate</code> 免费翻译引擎</td></tr>
+            <tr><td><code>gs-store</code></td><td><code>rusqlite (bundled)</code> 持久层：收藏/合集/足迹/历史/已安装/下载任务、AES-256-GCM <code>SecretsVault</code>、<code>translation_cache</code> 翻译缓存表</td></tr>
+            <tr><td><code>gs-download</code></td><td>1–256 线程分块下载引擎、<code>.gsparts</code> 断点续传清单、暂停/恢复/取消、镜像回退、SHA-256 流式校验</td></tr>
+            <tr><td><code>gs-install</code></td><td>Windows / macOS / Linux / Android 安装、启动、卸载、本机软件扫描与更新裁决（安全标记文件防误删）</td></tr>
+            <tr><td><code>github-store</code><br />(<code>crates/gs-app</code>)</td><td>Slint 1.19 原生 GUI + MVVM 控制器、Markdown 块级渲染、头像与图片缓存、自更新引擎、Windows 深链协议与 Android <code>android_main</code> 入口</td></tr>
+          </tbody>
+        </table></div>
+        <div class="callout tip"><strong>开源致谢</strong><p>本项目使用 Apache-2.0 许可证，核心领域算法移植并致谢 Apache-2.0 开源项目 <a href="https://github.com/komi-store/komi-store" target="_blank" rel="noopener">Komi Store（原 GitHub Store）</a>，详见仓库 <code>NOTICE</code> 文件。</p></div>
+      </section>
+
+      <!-- ============ DEVELOP ============ -->
+      <section class="doc-section" id="develop">
+        <div class="section-kicker">DEVELOPER GUIDE</div>
+        <h1>构建与贡献</h1>
+        <h2>云端优先（低配置电脑友好）</h2>
+        <p>仓库自带 <code>.github/workflows/build.yml</code>：推送 <code>main</code> 或 PR 时，自动在 GitHub Actions 云端跑 <code>cargo test --workspace --locked</code> 全量测试 + 免费翻译实测 + Clippy 检查，并并行构建 Windows（NSIS 安装包 + 便携 zip）、macOS ARM64/Intel（DMG + ZIP）、Linux（deb + tar.gz）、Android（正式签名 APK）所有产物；推送 <code>v*</code> 标签时自动汇总、计算 <code>SHA256SUMS.txt</code> 并发布 GitHub Release。</p>
+
+        <h2>本地命令（可选）</h2>
+        <div class="code-wrap"><pre>cargo fmt --all                  # 语法解析与格式化（零 rustc，低配机也能秒跑）
+cargo test --workspace --locked  # 全量单元测试与集成测试
+cargo build --release -p github-store
+
+github-store --smoke-api         # 端到端联网 API 冒烟测试
+github-store --smoke-translate   # 仅测试免费翻译链路
+github-store --smoke-ui          # 自动巡礼各页面用于界面验收</pre><button class="copy-btn">复制</button></div>
+        <p>Windows 本地构建建议在 Developer PowerShell 中执行（让 Cargo 自动找到 MSVC 链接器）；Linux 需安装 <code>libxkbcommon-dev</code>、<code>libwayland-dev</code>、<code>libfontconfig1-dev</code>、<code>libxcb1-dev</code> 等开发包，具体列表见 CI 配置文件。</p>
+
+        <h2>Windows 安装包与图标注意点</h2>
+        <ul>
+          <li><code>installer/windows/github-store.nsi</code> 含中文字符串，必须保持 <strong>UTF-8 带 BOM</strong> 编码（否则 makensis 按 ACP 读取报 <code>Bad text encoding</code>）。</li>
+          <li>NSIS 的 <code>MUI_ICON</code> 与 <code>File</code> 相对路径以 <code>.nsi</code> 脚本目录为基准；CI 通过 <code>/DOUTFILE=绝对路径</code> 指定输出。</li>
+          <li>可用便携版 <code>makensis.exe</code> 在 1 秒内离线验证脚本语法，无需重编 Rust。</li>
+          <li>应用图标源在 <code>assets/icon_1024.png</code>，通过 <code>winresource</code> 嵌入 exe 资源，经 Slint <code>Window.icon</code> 设置为窗口/任务栏图标，并用于 macOS icns、Linux hicolor 与 Android 启动图标。</li>
+        </ul>
+
+        <h2>Android 构建</h2>
+        <p>仓库附带零 Java/Kotlin 源码的原生壳工程 <code>android/</code>（NativeActivity 直接加载 <code>libgithub_store.so</code>）。CI 使用预装 Android SDK / NDK，直接调用 <code>sdkmanager</code> 接受许可证并交叉编译 <code>aarch64-linux-android</code> 与 <code>x86_64-linux-android</code> 双 ABI，用仓库 Secrets 中的发布密钥签名为通用 APK。本地可运行 <code>./scripts/build-android.sh</code>。</p>
+      </section>
+
+      <!-- ============ FAQ ============ -->
+      <section class="doc-section" id="faq">
+        <div class="section-kicker">TROUBLESHOOTING</div>
+        <h1>常见问题 FAQ</h1>
+
+        <details class="faq" open><summary>双击 exe 为什么以前会弹出黑色控制台窗口？现在还有吗？</summary><p>旧版 Rust 二进制默认使用 Windows 控制台子系统，双击 GUI 就会拉起一个黑终端。v1.1.0 起已设置 <code>windows_subsystem = "windows"</code>，正常启动完全没有黑窗；仅当以 <code>--smoke-api</code> 等诊断参数从终端运行时才附加到父终端打印日志。建议直接安装 <code>setup.exe</code>，避免在解压软件的临时目录里运行 exe。</p></details>
+
+        <details class="faq"><summary>发现页刷新没反应、不同货架出现重复项目怎么办？</summary><p>v1.1.0 已彻底重构首页：默认锁定当前系统芯片并只展示带本机安装包的项目；三个货架按唯一键全局去重；点击刷新推进精选页码游标拉取新一批应用，并展示「加载中…」与刷新完成提示。升级到最新版即可消除旧问题。</p></details>
+
+        <details class="faq"><summary>公告黄框的 × 点了还会再出现吗？</summary><p>v1.1.1 修复了公告关闭状态持久化：当前会话内点「×」后会记住已关闭，刷新发现页也不会再弹；重启应用后重新展示最新公告。</p></details>
+
+        <details class="faq"><summary>详情自动翻译失败或只有部分内容被翻译？</summary><p>优先检查网络能否直连 <code>cn.bing.com</code> 与 <code>api.mymemory.translated.net</code>； Bing 在数据中心 IP 或部分海外网络会被风控，此时会自动回退 MyMemory 官方免费 API。匿名额度约 5,000 字符/天，建议在设置页填入邮箱 <code>de</code> 参数提升至约 50,000 字符/天。代码块、分割线与图片按设计不会翻译，源语言已是系统语言时也会自动跳过。</p></details>
+
+        <details class="faq"><summary>Windows SmartScreen / macOS Gatekeeper 拦截怎么放行？</summary><p>开源项目没有购买商业代码签名证书。Windows 点「更多信息」→「仍要运行」；macOS 右键「打开」，或执行 <code>xattr -dr com.apple.quarantine "/Applications/GitHub Store.app"</code>。校验文件完整性请用发行版 <code>SHA256SUMS.txt</code>。</p></details>
+
+        <details class="faq"><summary>下载太慢或 GitHub 连接超时？</summary><p>在设置页「下载与镜像」开启镜像自动测速，或手动指定可用代理（仅进程内生效，不修改系统代理）；单任务线程数可调至最高 256。若使用本地加速工具，应用采用 rustls 原生系统根证书库，能够兼容其证书；确保没有拦截 <code>api.github-store.org</code> 与 <code>api.github.com</code>。</p></details>
+
+        <details class="faq"><summary>应用内自动更新安全吗？会覆盖我的下载和收藏吗？</summary><p>更新包先经 <code>SHA256SUMS.txt</code> 校验，校验不过绝不安装。Windows NSIS 静默安装仅覆盖 <code>%LOCALAPPDATA%\GitHubStore</code> 下的程序文件、快捷方式与注册表项；你的 SQLite 数据库、加密凭据和下载目录都在 <code>%LOCALAPPDATA%\GitHubStore-Rust\</code> 与 <code>~/Downloads/GitHubStore/Downloads</code>，不会被清理。Android 使用同一发布密钥签名，可直接覆盖升级。</p></details>
+      </section>
+
+      <!-- ============ SPONSOR ============ -->
+      <section class="doc-section" id="sponsor">
+        <div class="section-kicker">SUPPORT THE PROJECT</div>
+        <h1>支持作者</h1>
+        <div class="sponsor-box">
+          <h2 style="border:none;margin:0">请作者喝杯咖啡 ☕</h2>
+          <p>如果这款纯 Rust 应用商店帮你省下了找软件、等下载的时间，欢迎微信扫码赞赏（作者：<strong>天天 / tanle-mtr</strong>）。也可以给 <a href="https://github.com/tanle-mtr/github-store" target="_blank" rel="noopener">GitHub 仓库</a> 点个 Star ⭐。</p>
+          <img src="assets/donate_qr.png" alt="微信赞赏码" loading="lazy" />
+          <p style="font-size:12.5px;color:var(--muted)">应用左侧边栏「支持作者」与设置页同样内嵌了高清收款码</p>
+        </div>
+      </section>
+
+      <footer class="site-footer">
+        <span>GitHub Store — Pure Rust Edition · Apache-2.0 · Copyright 2026 tanle-mtr</span>
+        <span><a href="https://github.com/tanle-mtr/github-store" target="_blank" rel="noopener">源码</a> · <a href="https://github.com/tanle-mtr/github-store/releases/latest" target="_blank" rel="noopener">发行版</a> · <a href="#top" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;">回到顶部 ↑</a></span>
+      </footer>
+    </div></main>
+  </div>
+</div>
+
+<!-- Search modal -->
+<div class="modal-backdrop" id="searchModal">
+  <div class="search-modal">
+    <input id="searchInput" type="search" placeholder="搜索章节、功能或关键词…" autocomplete="off" />
+    <div class="search-results" id="searchResults"></div>
+  </div>
+</div>
+<div class="toast" id="toast">已复制</div>
+<script src="app.js"></script>
+</body>
+</html>

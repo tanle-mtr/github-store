@@ -6,7 +6,7 @@
 
 Unicode true
 !ifndef APPVER
-  !define APPVER "1.1.0"
+  !define APPVER "1.1.1"
 !endif
 !ifndef APP_EXE
   !define APP_EXE "..\..\target\x86_64-pc-windows-msvc\release\github-store.exe"

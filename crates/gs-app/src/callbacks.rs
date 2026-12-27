@@ -178,7 +178,9 @@ pub fn attach_all_callbacks(ui: &AppWindow, c: &Controller) {
 
     {
         let w = ui.as_weak();
+        let cc = c.clone();
         ui.on_dismiss_announcement(move || {
+            cc.state_guard().home_ann_hidden = true;
             if let Some(ui) = w.upgrade() {
                 ui.set_home_show_ann(false);
             }

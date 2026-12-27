@@ -53,7 +53,7 @@ pub fn normalize_locale(raw: &str) -> String {
 }
 
 pub fn system_locale() -> String {
-    sys_locale::get()
+    sys_locale::get_locale()
         .map(|s| normalize_locale(&s))
         .unwrap_or_else(|| normalize_locale(&std::env::var("LANG").unwrap_or_default()))
 }

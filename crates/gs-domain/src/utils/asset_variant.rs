@@ -6,12 +6,46 @@ use regex::Regex;
 use crate::models::ReleaseAsset;
 
 const ARCH_TOKENS: &[&str] = &[
-    "arm64-v8a", "arm64", "aarch64", "armeabi-v7a", "armeabi", "armv7", "armv7a", "armv8", "x86_64",
-    "x86-64", "x64", "x86", "i386", "i686", "mips", "mips64", "universal", "all",
+    "arm64-v8a",
+    "arm64",
+    "aarch64",
+    "armeabi-v7a",
+    "armeabi",
+    "armv7",
+    "armv7a",
+    "armv8",
+    "x86_64",
+    "x86-64",
+    "x64",
+    "x86",
+    "i386",
+    "i686",
+    "mips",
+    "mips64",
+    "universal",
+    "all",
 ];
 const FLAVOR_TOKENS: &[&str] = &[
-    "fdroid", "f-droid", "play", "playstore", "googleplay", "gms", "nogms", "huawei", "amazon",
-    "samsung", "foss", "libre", "free", "pro", "premium", "full", "lite", "beta", "stable", "canary",
+    "fdroid",
+    "f-droid",
+    "play",
+    "playstore",
+    "googleplay",
+    "gms",
+    "nogms",
+    "huawei",
+    "amazon",
+    "samsung",
+    "foss",
+    "libre",
+    "free",
+    "pro",
+    "premium",
+    "full",
+    "lite",
+    "beta",
+    "stable",
+    "canary",
     "nightly",
 ];
 
@@ -28,7 +62,10 @@ fn canonical_flavor_token(token: &str) -> String {
 }
 
 fn tokenize(asset_name: &str) -> Vec<String> {
-    let without_ext = asset_name.rsplit_once('.').map(|(a, _)| a).unwrap_or(asset_name);
+    let without_ext = asset_name
+        .rsplit_once('.')
+        .map(|(a, _)| a)
+        .unwrap_or(asset_name);
     without_ext
         .to_lowercase()
         .split(['-', '_', ' ', '.'])
@@ -251,14 +288,19 @@ fn is_build_id(token: &str) -> bool {
     let chars: Vec<char> = token.chars().collect();
     (chars.len() >= 3 && chars.iter().all(|c| c.is_ascii_digit()))
         || (chars.len() >= 6
-            && chars.iter().all(|c| c.is_ascii_digit() || matches!(c, 'a'..='f'))
+            && chars
+                .iter()
+                .all(|c| c.is_ascii_digit() || matches!(c, 'a'..='f'))
             && chars.iter().any(|c| c.is_ascii_digit())
             && chars.iter().any(|c| c.is_ascii_alphabetic()))
 }
 
 fn has_version_prefix(chars: &[char], at: usize) -> bool {
     char_at(chars, at as isize - 1) == Some('v')
-        && char_at(chars, at as isize - 2).map(|c| c.is_alphanumeric()).unwrap_or(false) == false
+        && char_at(chars, at as isize - 2)
+            .map(|c| c.is_alphanumeric())
+            .unwrap_or(false)
+            == false
 }
 
 fn starts_cleanly(chars: &[char], at: usize) -> bool {
@@ -271,7 +313,10 @@ fn starts_cleanly(chars: &[char], at: usize) -> bool {
     if before.is_alphabetic() {
         return has_version_prefix(chars, at);
     }
-    !(before == '.' && char_at(chars, at as isize - 2).map(|c| c.is_ascii_digit()).unwrap_or(false))
+    !(before == '.'
+        && char_at(chars, at as isize - 2)
+            .map(|c| c.is_ascii_digit())
+            .unwrap_or(false))
 }
 
 fn ends_cleanly(chars: &[char], end: usize) -> bool {
@@ -282,7 +327,9 @@ fn ends_cleanly(chars: &[char], end: usize) -> bool {
         return false;
     }
     if (after == '.' || after == '_')
-        && char_at(chars, end as isize + 1).map(|c| c.is_ascii_digit()).unwrap_or(false)
+        && char_at(chars, end as isize + 1)
+            .map(|c| c.is_ascii_digit())
+            .unwrap_or(false)
     {
         return false;
     }
@@ -291,7 +338,10 @@ fn ends_cleanly(chars: &[char], end: usize) -> bool {
 
 fn build_id_after(chars: &[char], from: usize) -> Option<usize> {
     let mut start = from;
-    if char_at(chars, start as isize).map(is_build_sep).unwrap_or(false) {
+    if char_at(chars, start as isize)
+        .map(is_build_sep)
+        .unwrap_or(false)
+    {
         start += 1;
     }
     let mut end = start;
@@ -310,7 +360,10 @@ fn build_id_before(chars: &[char], version_at: usize) -> Option<usize> {
     if version_at == 0 {
         return None;
     }
-    if !char_at(chars, version_at as isize - 1).map(is_build_sep).unwrap_or(false) {
+    if !char_at(chars, version_at as isize - 1)
+        .map(is_build_sep)
+        .unwrap_or(false)
+    {
         return None;
     }
     let end = version_at - 1;
@@ -346,7 +399,11 @@ fn release_version_range(lower: &str, version: &str) -> Option<(usize, usize)> {
         if !ends_cleanly(&chars, end_char) {
             continue;
         }
-        let start_char = if has_version_prefix(&chars, at_char) { at_char - 1 } else { at_char };
+        let start_char = if has_version_prefix(&chars, at_char) {
+            at_char - 1
+        } else {
+            at_char
+        };
         let begin_char = build_id_before(&chars, start_char).unwrap_or(start_char);
         let start_byte = char_to_byte(lower, begin_char);
         let end_byte = char_to_byte(lower, end_char);
@@ -356,7 +413,10 @@ fn release_version_range(lower: &str, version: &str) -> Option<(usize, usize)> {
 }
 
 fn char_to_byte(s: &str, char_idx: usize) -> usize {
-    s.char_indices().nth(char_idx).map(|(b, _)| b).unwrap_or(s.len())
+    s.char_indices()
+        .nth(char_idx)
+        .map(|(b, _)| b)
+        .unwrap_or(s.len())
 }
 
 pub fn tag_glob(asset_name: &str, release_tag: Option<&str>) -> Option<String> {
@@ -384,7 +444,11 @@ pub fn family_globs(asset_name: &str, release_tag: Option<&str>) -> BTreeSet<Str
 pub fn tag_stem(asset_name: &str, release_tag: Option<&str>) -> Option<String> {
     let g = tag_glob(asset_name, release_tag)?;
     let s = extract_base_stem(&g.replace('*', "-"));
-    if s.is_empty() { None } else { Some(s) }
+    if s.is_empty() {
+        None
+    } else {
+        Some(s)
+    }
 }
 
 fn version_major_re() -> &'static Regex {
@@ -415,9 +479,15 @@ fn pre_release_prefix_re() -> &'static Regex {
 }
 
 pub fn extract_variant(asset_name: &str, release_tag: Option<&str>) -> Option<String> {
-    let without_ext = asset_name.rsplit_once('.').map(|(a, _)| a).unwrap_or(asset_name);
+    let without_ext = asset_name
+        .rsplit_once('.')
+        .map(|(a, _)| a)
+        .unwrap_or(asset_name);
     // Keep index alignment per character for tag version range on withoutExt.
-    let without_ext_lower: String = without_ext.chars().map(|c| c.to_lowercase().next().unwrap_or(c)).collect();
+    let without_ext_lower: String = without_ext
+        .chars()
+        .map(|c| c.to_lowercase().next().unwrap_or(c))
+        .collect();
     let tail_start = if let Some(tv) = tag_version(release_tag) {
         release_version_range(&without_ext_lower, &tv).map(|(_, end)| end)
     } else {
@@ -445,7 +515,10 @@ pub fn extract_variant(asset_name: &str, release_tag: Option<&str>) -> Option<St
                 let whole = c.get(0).unwrap();
                 let trail = c.get(2).map(|m| m.end() - m.start()).unwrap_or(0);
                 let cut = whole.end() - trail;
-                tail = tail[cut..].trim_start_matches(['-', '_', ' ', '.']).trim().to_string();
+                tail = tail[cut..]
+                    .trim_start_matches(['-', '_', ' ', '.'])
+                    .trim()
+                    .to_string();
             }
             None => break,
         }
@@ -466,14 +539,21 @@ pub fn resolve_preferred_asset<'a>(
         }
     }
     if let Some(glob) = pinned_glob.map(str::trim).filter(|g| !g.is_empty()) {
-        if let Some(m) = assets.iter().find(|a| family_globs(&a.name, release_tag).contains(glob)) {
+        if let Some(m) = assets
+            .iter()
+            .find(|a| family_globs(&a.name, release_tag).contains(glob))
+        {
             return Some(m);
         }
     }
     let target = pinned_variant.map(str::trim).filter(|s| !s.is_empty())?;
     assets.iter().find(|a| {
-        extract_variant(&a.name, None).map(|x| x.eq_ignore_ascii_case(target)).unwrap_or(false)
-            || extract_variant(&a.name, release_tag).map(|x| x.eq_ignore_ascii_case(target)).unwrap_or(false)
+        extract_variant(&a.name, None)
+            .map(|x| x.eq_ignore_ascii_case(target))
+            .unwrap_or(false)
+            || extract_variant(&a.name, release_tag)
+                .map(|x| x.eq_ignore_ascii_case(target))
+                .unwrap_or(false)
     })
 }
 
@@ -498,7 +578,11 @@ pub fn fingerprint_from_picked_asset(
     if variant.is_none() && tokens.is_empty() && glob.is_none() {
         return None;
     }
-    Some(VariantFingerprint { variant, tokens, glob })
+    Some(VariantFingerprint {
+        variant,
+        tokens,
+        glob,
+    })
 }
 
 pub fn serialize_tokens(tokens: &BTreeSet<String>) -> Option<String> {
@@ -518,7 +602,10 @@ pub fn deserialize_tokens(serialized: Option<&str>) -> BTreeSet<String> {
         .collect()
 }
 
-pub fn filter_by_package_flavor<'a>(assets: &'a [ReleaseAsset], tracked_package_name: &str) -> Vec<&'a ReleaseAsset> {
+pub fn filter_by_package_flavor<'a>(
+    assets: &'a [ReleaseAsset],
+    tracked_package_name: &str,
+) -> Vec<&'a ReleaseAsset> {
     if assets.is_empty() {
         return vec![];
     }
@@ -563,10 +650,22 @@ mod tests {
 
     #[test]
     fn stems_and_globs() {
-        assert_eq!(extract_base_stem("Thunderbird-115.2.0-x64.exe"), "thunderbird");
-        assert_eq!(extract_base_stem("Thunderbird-115.2.0-win64.exe"), "thunderbirdwin64");
-        assert_eq!(tag_glob("app-4.4.25.apk", Some("auth-v4.4.25")), Some("app-*.apk".to_string()));
-        assert_eq!(tag_glob("app-v4.4.25.apk", Some("v4.4.25")), Some("app-*.apk".to_string()));
+        assert_eq!(
+            extract_base_stem("Thunderbird-115.2.0-x64.exe"),
+            "thunderbird"
+        );
+        assert_eq!(
+            extract_base_stem("Thunderbird-115.2.0-win64.exe"),
+            "thunderbirdwin64"
+        );
+        assert_eq!(
+            tag_glob("app-4.4.25.apk", Some("auth-v4.4.25")),
+            Some("app-*.apk".to_string())
+        );
+        assert_eq!(
+            tag_glob("app-v4.4.25.apk", Some("v4.4.25")),
+            Some("app-*.apk".to_string())
+        );
         assert!(family_globs("app-4.4.25.apk", Some("v4.4.25")).contains("app-*.apk"));
         assert_eq!(version_major("godot.v4-editor.exe"), None);
         assert_eq!(version_major("Godot-4.0-editor.exe"), Some(4));
@@ -575,8 +674,14 @@ mod tests {
 
     #[test]
     fn variant_extraction() {
-        assert_eq!(extract_variant("App-1.2.3-fdroid.apk", None), Some("fdroid".to_string()));
-        assert_eq!(extract_variant("App-1.2.3-x86_64.AppImage", None), Some("x86_64".to_string()));
+        assert_eq!(
+            extract_variant("App-1.2.3-fdroid.apk", None),
+            Some("fdroid".to_string())
+        );
+        assert_eq!(
+            extract_variant("App-1.2.3-x86_64.AppImage", None),
+            Some("x86_64".to_string())
+        );
         let tokens = extract_tokens("App-arm64-v8a-fdroid.apk");
         assert!(tokens.contains("arm64-v8a"));
         assert!(tokens.contains("fdroid"));

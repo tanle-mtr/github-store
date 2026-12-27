@@ -24,7 +24,10 @@ pub enum DomainError {
     RateLimited { retry_after_secs: Option<u64> },
 
     #[error("api error {code}: {message:?}")]
-    Api { code: String, message: Option<String> },
+    Api {
+        code: String,
+        message: Option<String>,
+    },
 
     #[error("all download mirrors failed")]
     MirrorUnavailable,

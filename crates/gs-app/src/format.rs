@@ -52,7 +52,11 @@ pub fn fmt_date(raw: &str) -> String {
 }
 
 pub fn initials(name: &str) -> String {
-    let cleaned: String = name.chars().filter(|c| c.is_alphanumeric()).take(2).collect();
+    let cleaned: String = name
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .take(2)
+        .collect();
     if cleaned.is_empty() {
         "GS".to_string()
     } else {
@@ -91,7 +95,9 @@ pub fn avatar_bg(seed: &str) -> Color {
         (44, 74, 96),
         (96, 44, 76),
     ];
-    let hash = seed.bytes().fold(0u32, |acc, b| acc.wrapping_mul(31).wrapping_add(b as u32));
+    let hash = seed
+        .bytes()
+        .fold(0u32, |acc, b| acc.wrapping_mul(31).wrapping_add(b as u32));
     let (r, g, b) = palette[(hash as usize) % palette.len()];
     Color::from_rgb_u8(r, g, b)
 }

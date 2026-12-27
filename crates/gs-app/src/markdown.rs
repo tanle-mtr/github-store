@@ -18,7 +18,11 @@ impl RawMdBlock {
         crate::MdBlockData {
             kind: self.kind,
             text: self.text.clone().into(),
-            img: self.img_px.as_ref().map(|p| p.to_slint()).unwrap_or_default(),
+            img: self
+                .img_px
+                .as_ref()
+                .map(|p| p.to_slint())
+                .unwrap_or_default(),
             has_img: self.img_px.is_some(),
             img_h: self.img_h,
         }
@@ -60,16 +64,25 @@ pub fn render_markdown_blocks(
     let mut pending_imgs: Vec<String> = Vec::new();
     let mut in_heading = false;
 
-    let flush_para = |temp: &mut Vec<TempBlock>, buf: &mut String, kind: i32, pending_imgs: &mut Vec<String>| {
-        let text = buf.trim().to_string();
-        if !text.is_empty() {
-            temp.push(TempBlock { kind, text, image_src: None });
-        }
-        buf.clear();
-        for src in pending_imgs.drain(..) {
-            temp.push(TempBlock { kind: 8, text: String::new(), image_src: Some(src) });
-        }
-    };
+    let flush_para =
+        |temp: &mut Vec<TempBlock>, buf: &mut String, kind: i32, pending_imgs: &mut Vec<String>| {
+            let text = buf.trim().to_string();
+            if !text.is_empty() {
+                temp.push(TempBlock {
+                    kind,
+                    text,
+                    image_src: None,
+                });
+            }
+            buf.clear();
+            for src in pending_imgs.drain(..) {
+                temp.push(TempBlock {
+                    kind: 8,
+                    text: String::new(),
+                    image_src: Some(src),
+                });
+            }
+        };
 
     for event in parser {
         match event {
@@ -103,7 +116,11 @@ pub fn render_markdown_blocks(
                 in_code = false;
                 let c = code_buf.trim_end_matches('\n').to_string();
                 if !c.trim().is_empty() {
-                    temp.push(TempBlock { kind: 4, text: c.chars().take(6000).collect(), image_src: None });
+                    temp.push(TempBlock {
+                        kind: 4,
+                        text: c.chars().take(6000).collect(),
+                        image_src: None,
+                    });
                 }
                 code_buf.clear();
             }
@@ -129,7 +146,11 @@ pub fn render_markdown_blocks(
             Event::End(TagEnd::Image) => {}
             Event::Rule => {
                 flush_para(&mut temp, &mut buf, cur_kind, &mut pending_imgs);
-                temp.push(TempBlock { kind: 7, text: String::new(), image_src: None });
+                temp.push(TempBlock {
+                    kind: 7,
+                    text: String::new(),
+                    image_src: None,
+                });
             }
             Event::Text(t) => {
                 if in_code {
@@ -139,7 +160,12 @@ pub fn render_markdown_blocks(
                         let first = t.chars().next().unwrap_or(' ');
                         if !first.is_ascii_punctuation() {
                             // Add space only for latin words
-                            if buf.chars().last().map(|c| c.is_ascii_alphanumeric()).unwrap_or(false) {
+                            if buf
+                                .chars()
+                                .last()
+                                .map(|c| c.is_ascii_alphanumeric())
+                                .unwrap_or(false)
+                            {
                                 buf.push(' ');
                             }
                         }
@@ -171,7 +197,11 @@ pub fn render_markdown_blocks(
                 if !in_code && raw.to_lowercase().contains("<img") {
                     flush_para(&mut temp, &mut buf, cur_kind, &mut pending_imgs);
                     for cap in extract_img_srcs(&raw) {
-                        temp.push(TempBlock { kind: 8, text: String::new(), image_src: Some(cap) });
+                        temp.push(TempBlock {
+                            kind: 8,
+                            text: String::new(),
+                            image_src: Some(cap),
+                        });
                     }
                 }
             }
@@ -240,7 +270,13 @@ mod tests {
         assert!(blocks.iter().any(|b| b.kind == 4));
         assert!(blocks.iter().any(|b| b.kind == 6));
         assert_eq!(imgs.len(), 2);
-        assert_eq!(imgs[0].1, "https://raw.githubusercontent.com/o/r/main/assets/logo.png");
-        assert_eq!(imgs[1].1, "https://raw.githubusercontent.com/o/r/main/pic.png");
+        assert_eq!(
+            imgs[0].1,
+            "https://raw.githubusercontent.com/o/r/main/assets/logo.png"
+        );
+        assert_eq!(
+            imgs[1].1,
+            "https://raw.githubusercontent.com/o/r/main/pic.png"
+        );
     }
 }

@@ -1,5 +1,5 @@
-use slint::ComponentHandle;
 use slint::Color;
+use slint::ComponentHandle;
 
 use crate::strings_gen::apply_strings;
 use crate::Theme;
@@ -30,7 +30,13 @@ fn mix(a: (u8, u8, u8), b: (u8, u8, u8), t: f32) -> Color {
     )
 }
 
-pub fn apply_all_theme(ui: &crate::AppWindow, mode: ThemeMode, accent_hex: &str, lang: Language, reduce_anim: bool) {
+pub fn apply_all_theme(
+    ui: &crate::AppWindow,
+    mode: ThemeMode,
+    accent_hex: &str,
+    lang: Language,
+    reduce_anim: bool,
+) {
     apply_strings(ui, lang);
 
     let accent = hex_rgb(accent_hex);
@@ -148,5 +154,4 @@ pub fn apply_all_theme(ui: &crate::AppWindow, mode: ThemeMode, accent_hex: &str,
             t.set_code_fg(rgb(200, 211, 245));
         }
     }
-
 }

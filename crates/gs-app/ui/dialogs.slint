@@ -1,7 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme, Strings, Images } from "theme.slint";
 import { AssetRow } from "models.slint";
-import { AppButton, AppIcon, AppInput, AppTextArea, Badge, Chip, IconButton } from "widgets.slint";
+import { AppButton, AppIcon, AppInput, AppTextArea, Badge, Chip, IconButton, ProgressBarCustom } from "widgets.slint";
 
 export component LoginDialog inherits Rectangle {
     in-out property <int> tab: 0;
@@ -505,6 +505,113 @@ export component DonateDialog inherits Rectangle {
                 }
             }
             Text { text: "微信支付 · 天天  感谢你的支持"; font-size: 13px; color: Theme.success; horizontal-alignment: center; font-weight: 600; }
+        }
+    }
+}
+
+export component SelfUpdateDialog inherits Rectangle {
+    in property <string> version-text: "";
+    in property <string> notes-text: "";
+    in property <string> status-text: "";
+    in property <float> progress: 0.0;
+    in property <bool> busy: false;
+    in property <bool> ready: false;
+
+    callback action(string);
+
+    background: Theme.overlay;
+    TouchArea { }
+
+    Rectangle {
+        width: 560px;
+        height: 540px;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: 22px;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: Theme.primary;
+
+        VerticalLayout {
+            padding: 26px;
+            spacing: 14px;
+
+            Text {
+                text: Strings.app_update_title + "  v" + root.version-text;
+                font-size: 19px;
+                font-weight: 700;
+                color: Theme.primary;
+            }
+            Text {
+                text: "发现适用于你当前系统的新版本安装包（支持镜像加速下载与 SHA-256 完整性校验）：";
+                font-size: 13px;
+                color: Theme.text2;
+                wrap: word-wrap;
+            }
+
+            Rectangle {
+                height: 205px;
+                border-radius: Theme.r-md;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+                clip: true;
+                ScrollView {
+                    width: parent.width;
+                    height: parent.height;
+                    Text {
+                        x: 12px;
+                        y: 10px;
+                        width: parent.width - 24px;
+                        text: root.notes-text;
+                        font-size: 12.5px;
+                        color: Theme.text2;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            ProgressBarCustom {
+                value: root.progress;
+                bar-height: 8px;
+            }
+
+            Text {
+                text: root.status-text;
+                font-size: 12.5px;
+                color: root.busy ? Theme.primary : Theme.text2;
+                wrap: word-wrap;
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                AppButton { label: Strings.ignore_version; small: true; variant: 2; enabled: !root.busy; clicked => { root.action("ignore-version"); } }
+                AppButton { label: Strings.view_release_page; small: true; variant: 2; clicked => { root.action("open-page"); } }
+                Rectangle { horizontal-stretch: 1; }
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                AppButton { label: Strings.later_remind; variant: 2; compact: true; clicked => { root.action("close"); } }
+                if !root.ready : AppButton {
+                    label: Strings.update_now;
+                    icon-name: "download";
+                    variant: 0;
+                    compact: true;
+                    enabled: !root.busy;
+                    clicked => { root.action("download"); }
+                }
+                if root.ready : AppButton {
+                    label: Strings.install_and_restart;
+                    icon-name: "play";
+                    variant: 0;
+                    compact: true;
+                    enabled: !root.busy;
+                    clicked => { root.action("install-now"); }
+                }
+            }
         }
     }
 }

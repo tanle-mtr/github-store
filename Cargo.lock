@@ -1884,7 +1884,7 @@ dependencies = [
 
 [[package]]
 name = "github-store"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "arboard",
@@ -1916,6 +1916,7 @@ dependencies = [
  "url",
  "uuid",
  "winreg",
+ "winresource",
 ]
 
 [[package]]
@@ -2029,7 +2030,7 @@ dependencies = [
 
 [[package]]
 name = "gs-domain"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "chrono",
  "regex",
@@ -2042,7 +2043,7 @@ dependencies = [
 
 [[package]]
 name = "gs-download"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "chrono",
  "dirs",
@@ -2064,7 +2065,7 @@ dependencies = [
 
 [[package]]
 name = "gs-forge"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2083,7 +2084,7 @@ dependencies = [
 
 [[package]]
 name = "gs-install"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "chrono",
  "dirs",
@@ -2107,7 +2108,7 @@ dependencies = [
 
 [[package]]
 name = "gs-store"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "aes-gcm",
  "chrono",
@@ -6931,6 +6932,16 @@ checksum = "cb5a765337c50e9ec252c2069be9bf91c7df47afb103b642ba3a53bf8101be97"
 dependencies = [
  "cfg-if",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "winresource"
+version = "0.1.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a2bc6d36480b829272a5bdabf08e6dca8004761c1da7e35efef800540c66221b"
+dependencies = [
+ "toml",
+ "version_check",
 ]
 
 [[package]]

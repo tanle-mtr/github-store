@@ -25,12 +25,20 @@ pub fn is_android_apk(asset_name: &str) -> bool {
 pub fn asset_platform_of(asset_name: &str) -> Option<Platform> {
     let lower = asset_name.to_lowercase();
     if lower.ends_with(".apk") {
-        return Some(if is_android_apk(asset_name) { Platform::Android } else { Platform::Linux });
+        return Some(if is_android_apk(asset_name) {
+            Platform::Android
+        } else {
+            Platform::Linux
+        });
     }
     if lower.ends_with(".ipa") {
         return Some(Platform::Ios);
     }
-    if lower.ends_with(".exe") || lower.ends_with(".msi") || lower.ends_with(".msix") || lower.ends_with(".appx") {
+    if lower.ends_with(".exe")
+        || lower.ends_with(".msi")
+        || lower.ends_with(".msix")
+        || lower.ends_with(".appx")
+    {
         return Some(Platform::Windows);
     }
     if lower.ends_with(".dmg") || lower.ends_with(".pkg") {
@@ -50,8 +58,8 @@ pub fn asset_platform_of(asset_name: &str) -> Option<Platform> {
 }
 
 const ARCHIVE_EXTENSIONS: &[&str] = &[
-    ".zip", ".zipx", ".7z", ".rar", ".tar", ".tgz", ".txz", ".tbz", ".tbz2", ".tzst", ".gz", ".xz", ".bz2", ".zst",
-    ".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst",
+    ".zip", ".zipx", ".7z", ".rar", ".tar", ".tgz", ".txz", ".tbz", ".tbz2", ".tzst", ".gz", ".xz",
+    ".bz2", ".zst", ".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst",
 ];
 
 pub fn is_archive_asset(asset_name: &str) -> bool {
@@ -65,9 +73,28 @@ pub fn is_archive_asset(asset_name: &str) -> bool {
 pub fn is_checksum_or_signature_asset(asset_name: &str) -> bool {
     let lower = asset_name.to_lowercase();
     const SUFFIXES: &[&str] = &[
-        ".sha256", ".sha512", ".sha1", ".md5", ".sha256sum", ".sha256sums", ".sha512sum", ".sha512sums",
-        ".sig", ".asc", ".sigstore.json", ".sbom", ".spdx.json", ".spdx", ".cyclonedx.json", ".blockmap",
-        ".yml.sig", ".pem", ".pub", ".minisig", ".signtool", ".p7s",
+        ".sha256",
+        ".sha512",
+        ".sha1",
+        ".md5",
+        ".sha256sum",
+        ".sha256sums",
+        ".sha512sum",
+        ".sha512sums",
+        ".sig",
+        ".asc",
+        ".sigstore.json",
+        ".sbom",
+        ".spdx.json",
+        ".spdx",
+        ".cyclonedx.json",
+        ".blockmap",
+        ".yml.sig",
+        ".pem",
+        ".pub",
+        ".minisig",
+        ".signtool",
+        ".p7s",
     ];
     if SUFFIXES.iter().any(|s| lower.ends_with(s)) {
         return true;
@@ -86,7 +113,11 @@ pub fn is_checksum_or_signature_asset(asset_name: &str) -> bool {
     )
 }
 
-pub fn is_installable_for_platform(asset_name: &str, platform: Platform, show_archives: bool) -> bool {
+pub fn is_installable_for_platform(
+    asset_name: &str,
+    platform: Platform,
+    show_archives: bool,
+) -> bool {
     if is_checksum_or_signature_asset(asset_name) {
         return false;
     }
@@ -104,15 +135,27 @@ pub fn is_installable_for_platform(asset_name: &str, platform: Platform, show_ar
                 let lower = asset_name.to_lowercase();
                 let os_mention = match platform {
                     Platform::Windows => lower.contains("win"),
-                    Platform::Macos => lower.contains("mac") || lower.contains("osx") || lower.contains("darwin"),
-                    Platform::Linux => lower.contains("linux") || lower.contains("ubuntu") || lower.contains("debian"),
+                    Platform::Macos => {
+                        lower.contains("mac") || lower.contains("osx") || lower.contains("darwin")
+                    }
+                    Platform::Linux => {
+                        lower.contains("linux")
+                            || lower.contains("ubuntu")
+                            || lower.contains("debian")
+                    }
                     Platform::Android => false,
                     Platform::Ios | Platform::All => true,
                 };
                 let other_mention = match platform {
-                    Platform::Windows => lower.contains("darwin") || lower.contains("macos") || lower.contains("linux"),
+                    Platform::Windows => {
+                        lower.contains("darwin")
+                            || lower.contains("macos")
+                            || lower.contains("linux")
+                    }
                     Platform::Macos => lower.contains("win") || lower.contains("linux"),
-                    Platform::Linux => lower.contains("win") || lower.contains("macos") || lower.contains("darwin"),
+                    Platform::Linux => {
+                        lower.contains("win") || lower.contains("macos") || lower.contains("darwin")
+                    }
                     _ => false,
                 };
                 return !other_mention || os_mention;
@@ -129,10 +172,16 @@ mod tests {
     #[test]
     fn platform_detection() {
         assert_eq!(asset_platform_of("app-x86_64.apk"), Some(Platform::Android));
-        assert_eq!(asset_platform_of("foo-linux-amd64.apk"), Some(Platform::Linux));
+        assert_eq!(
+            asset_platform_of("foo-linux-amd64.apk"),
+            Some(Platform::Linux)
+        );
         assert_eq!(asset_platform_of("AppSetup.exe"), Some(Platform::Windows));
         assert_eq!(asset_platform_of("App.dmg"), Some(Platform::Macos));
-        assert_eq!(asset_platform_of("foo-x86_64.AppImage"), Some(Platform::Linux));
+        assert_eq!(
+            asset_platform_of("foo-x86_64.AppImage"),
+            Some(Platform::Linux)
+        );
         assert_eq!(asset_platform_of("foo-arm64.deb"), Some(Platform::Linux));
         assert_eq!(asset_platform_of("foo.zip"), None);
         assert!(is_archive_asset("foo.zip"));

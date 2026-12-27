@@ -6,9 +6,9 @@ use std::time::{Duration, Instant};
 use chrono::Utc;
 use gs_domain::utils::asset_platform;
 use gs_domain::{
-    DomainError, DownloadState, DownloadTaskInfo, HostToken, InstalledApp, Language, MirrorConfig, MirrorType,
-    MyReviewState, Platform, ProxyConfig, Release, ReleaseAsset, RepoSummary, SearchSort, ThemeMode,
-    TrafficKind, Tweaks,
+    DomainError, DownloadState, DownloadTaskInfo, HostToken, InstalledApp, Language, MirrorConfig,
+    MirrorType, MyReviewState, Platform, ProxyConfig, Release, ReleaseAsset, RepoSummary,
+    SearchSort, ThemeMode, TrafficKind, Tweaks,
 };
 use gs_download::{DownloadManager, NewDownloadRequest};
 use gs_forge::content_cache_key;
@@ -21,11 +21,11 @@ use tokio::sync::watch;
 use crate::app_state::{platform_from_str, AppState, SystemPackageOwned};
 use crate::images::{AvatarCache, PixelImage};
 use crate::markdown::render_markdown_blocks;
-use crate::models_map::{patch_avatar, rc_model, repo_key, repo_key_of, str_model, topic_from_key, topic_title};
+use crate::models_map::{
+    patch_avatar, rc_model, repo_key, repo_key_of, str_model, topic_from_key, topic_title,
+};
 use crate::theme::apply_all_theme;
 use crate::AppWindow;
-
-
 
 pub struct Inner {
     pub ui_weak: Weak<AppWindow>,
@@ -98,6 +98,8 @@ impl Controller {
         tweaks: Tweaks,
         secrets: SecretsData,
     ) -> Self {
+        ui.set_home_platform_filter(Platform::current().key().into());
+        ui.set_app_current_version(env!("CARGO_PKG_VERSION").into());
         let avatars = AvatarCache::new(data_dir.clone(), http.clone());
         let mut state = AppState::new(tweaks);
         if secrets.github_token.is_some() {
@@ -158,14 +160,23 @@ impl Controller {
 
     pub fn toast(&self, msg: impl Into<String>) {
         let text: String = msg.into();
-        let my_gen = self.inner.toast_gen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        let my_gen = self
+            .inner
+            .toast_gen
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+            + 1;
         let this = self.clone();
         self.ui_run(move |ui, _| {
             ui.set_toast_text(text.into());
             ui.set_toast_visible(true);
             let weak2 = ui.as_weak();
             slint::Timer::single_shot(Duration::from_millis(3400), move || {
-                if this.inner.toast_gen.load(std::sync::atomic::Ordering::SeqCst) == my_gen {
+                if this
+                    .inner
+                    .toast_gen
+                    .load(std::sync::atomic::Ordering::SeqCst)
+                    == my_gen
+                {
                     if let Some(ui2) = weak2.upgrade() {
                         ui2.set_toast_visible(false);
                     }
@@ -187,7 +198,13 @@ impl Controller {
             ThemeMode::Amoled => 2,
             ThemeMode::System => 1,
         };
-        apply_all_theme(ui, t.theme_mode, &t.accent_color, t.language, t.reduce_animations);
+        apply_all_theme(
+            ui,
+            t.theme_mode,
+            &t.accent_color,
+            t.language,
+            t.reduce_animations,
+        );
         ui.set_theme_mode_index(mode_idx);
         ui.set_settings_theme_idx(mode_idx);
         ui.set_settings_accent_color(t.accent_color.clone().into());
@@ -216,16 +233,37 @@ impl Controller {
         self.ui_run(move |ui, _| {
             let is_zh = ui.global::<crate::Strings>().get_nav_home() == "发现";
             let active = tasks.iter().filter(|t| t.status.is_active()).count();
-            let running_speed: f64 = tasks.iter().filter(|t| t.status == DownloadState::Running).map(|t| t.speed_bps).sum();
+            let running_speed: f64 = tasks
+                .iter()
+                .filter(|t| t.status == DownloadState::Running)
+                .map(|t| t.speed_bps)
+                .sum();
             let speed_txt = crate::format::fmt_speed(running_speed);
             let summary = if is_zh {
-                format!("进行中: {active} 个   ·   总速度: {}", if speed_txt.is_empty() { "0 B/s".into() } else { speed_txt })
+                format!(
+                    "进行中: {active} 个   ·   总速度: {}",
+                    if speed_txt.is_empty() {
+                        "0 B/s".into()
+                    } else {
+                        speed_txt
+                    }
+                )
             } else {
-                format!("{active} active   ·   {}", if speed_txt.is_empty() { "0 B/s".into() } else { speed_txt })
+                format!(
+                    "{active} active   ·   {}",
+                    if speed_txt.is_empty() {
+                        "0 B/s".into()
+                    } else {
+                        speed_txt
+                    }
+                )
             };
             ui.set_active_downloads_count(active as i32);
             ui.set_download_summary_text(summary.into());
-            let rows: Vec<crate::DownloadRow> = tasks.iter().map(|t| crate::models_map::download_to_row(t, is_zh)).collect();
+            let rows: Vec<crate::DownloadRow> = tasks
+                .iter()
+                .map(|t| crate::models_map::download_to_row(t, is_zh))
+                .collect();
             ui.set_download_tasks(rc_model(rows));
         });
     }
@@ -237,11 +275,25 @@ impl Controller {
             let fav_repos = c.inner.db.list_favourites(None).await.unwrap_or_default();
             let recent = c.inner.db.list_recent(80).await.unwrap_or_default();
             let installed = c.inner.db.list_installed_apps().await.unwrap_or_default();
-            let fav_keys: HashSet<String> = c.inner.db.favourite_keys().await.unwrap_or_default().into_iter().collect();
+            let fav_keys: HashSet<String> = c
+                .inner
+                .db
+                .favourite_keys()
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .collect();
             let hidden_keys: Vec<String> = c.inner.db.hidden_repo_keys().await.unwrap_or_default();
             let history = c.inner.db.list_search_history().await.unwrap_or_default();
             let cols = c.inner.db.list_collections().await.unwrap_or_default();
-            let host_tokens = { c.inner.secrets.lock().unwrap_or_else(|e| e.into_inner()).host_tokens.clone() };
+            let host_tokens = {
+                c.inner
+                    .secrets
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .host_tokens
+                    .clone()
+            };
 
             let t_init = c.state_guard().tweaks.clone();
             let mirrors = c.inner.mirrors.all_mirrors().await;
@@ -257,7 +309,10 @@ impl Controller {
                     st.register_repos(&recent);
                     st.fav_items = fav_repos;
                     st.recent_items = recent;
-                    st.collections = cols.iter().map(|cl| (cl.id.clone(), cl.name.clone())).collect();
+                    st.collections = cols
+                        .iter()
+                        .map(|cl| (cl.id.clone(), cl.name.clone()))
+                        .collect();
 
                     ui.set_settings_download_dir(t_init.download_dir.clone().into());
                     ui.set_settings_threads(t_init.connections_per_download as i32);
@@ -270,7 +325,14 @@ impl Controller {
                     ui.set_settings_libre_url(t_init.libre_translate_url.clone().into());
                     ui.set_settings_my_email(t_init.mymemory_email.clone().into());
                     let tgt_init = gs_forge::system_translate_target();
-                    ui.set_settings_translate_target(format!("{} ({})", tgt_init.label(t_init.language == Language::ZhCn), tgt_init.locale).into());
+                    ui.set_settings_translate_target(
+                        format!(
+                            "{} ({})",
+                            tgt_init.label(t_init.language == Language::ZhCn),
+                            tgt_init.locale
+                        )
+                        .into(),
+                    );
                     ui.set_settings_mirror_id(t_init.mirror_id.clone().into());
                     ui.set_settings_proxy_enabled(t_init.proxy.enabled);
                     ui.set_settings_proxy_url(t_init.proxy.url.clone().into());
@@ -278,7 +340,8 @@ impl Controller {
                     ui.set_settings_client_id(t_init.github_client_id.clone().into());
                     ui.set_detail_platform_filter(Platform::current().key().into());
 
-                    let rows = st.build_mirror_rows(&mirrors, &ctrl.inner.mirror_health.lock().unwrap());
+                    let rows =
+                        st.build_mirror_rows(&mirrors, &ctrl.inner.mirror_health.lock().unwrap());
                     ui.set_settings_mirrors(rc_model(rows));
 
                     st.push_all_repo_models(ui, &ctrl.inner.avatars);
@@ -287,9 +350,16 @@ impl Controller {
 
                 ui.set_search_history(str_model(history));
                 ui.set_search_hot_tags(str_model(vec![
-                    "password manager".into(), "music player".into(), "terminal".into(),
-                    "video player".into(), "markdown editor".into(), "screenshot".into(),
-                    "vpn".into(), "file manager".into(), "rust".into(), "notes".into(),
+                    "password manager".into(),
+                    "music player".into(),
+                    "terminal".into(),
+                    "video player".into(),
+                    "markdown editor".into(),
+                    "screenshot".into(),
+                    "vpn".into(),
+                    "file manager".into(),
+                    "rust".into(),
+                    "notes".into(),
                 ]));
 
                 let login_opt = ctrl.state_guard().user_login.clone();
@@ -299,16 +369,38 @@ impl Controller {
                 }
                 ctrl.push_host_token_rows_ui(ui, &host_tokens);
                 ctrl.apply_theme_to(ui);
-                ui.set_page_title(if t_init.language == Language::ZhCn { "发现开源宝藏" } else { "Discover" }.into());
+                ui.set_page_title(
+                    if t_init.language == Language::ZhCn {
+                        "发现开源宝藏"
+                    } else {
+                        "Discover"
+                    }
+                    .into(),
+                );
             });
 
             c.inner.downloads.init_restore().await;
             let tasks = c.inner.downloads.list_tasks().await;
             c.refresh_downloads_ui(tasks);
 
-            c.load_home_async("all".into()).await;
+            let home_plat = Platform::current().key().to_string();
+            c.load_home_async(home_plat).await;
+            c.bg(|uc| async move {
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                let auto = { uc.state_guard().tweaks.auto_check_app_update };
+                if auto {
+                    uc.check_self_update(false).await;
+                }
+            });
 
-            let has_token = { c.inner.secrets.lock().unwrap_or_else(|e| e.into_inner()).github_token.is_some() };
+            let has_token = {
+                c.inner
+                    .secrets
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .github_token
+                    .is_some()
+            };
             if has_token {
                 c.refresh_current_user().await;
             }
@@ -317,7 +409,11 @@ impl Controller {
             c.bg(|_inner_c| async move {
                 let list = c2.inner.mirrors.refresh_from_backend().await;
                 {
-                    let mut health = c2.inner.mirror_health.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut health = c2
+                        .inner
+                        .mirror_health
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
                     for m in list {
                         if m.latency_ms.map(|ms| ms < 2500).unwrap_or(false) {
                             health.insert(m.id, true);
@@ -339,7 +435,14 @@ impl Controller {
     pub async fn push_mirror_rows_async(&self) {
         let mirrors = self.inner.mirrors.all_mirrors().await;
         self.ui_run(move |ui, ctrl| {
-            let rows = ctrl.state_guard().build_mirror_rows(&mirrors, &ctrl.inner.mirror_health.lock().unwrap_or_else(|e| e.into_inner()));
+            let rows = ctrl.state_guard().build_mirror_rows(
+                &mirrors,
+                &ctrl
+                    .inner
+                    .mirror_health
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()),
+            );
             ui.set_settings_mirrors(rc_model(rows));
         });
     }
@@ -349,7 +452,11 @@ impl Controller {
             .iter()
             .map(|t| {
                 let len = t.token.len();
-                let preview = if len > 8 { format!("{}****{}", &t.token[..4], &t.token[len - 4..]) } else { "****".into() };
+                let preview = if len > 8 {
+                    format!("{}****{}", &t.token[..4], &t.token[len - 4..])
+                } else {
+                    "****".into()
+                };
                 crate::HostTokenRow {
                     host: t.host.clone().into(),
                     display_name: t.display_name.clone().into(),
@@ -368,7 +475,9 @@ impl Controller {
                 let txt = format!("API {}/{}", snap.remaining, snap.limit);
                 ui.set_top_rate_limit(txt.clone().into());
                 ui.set_home_rate_limit_text(txt.clone().into());
-                ui.set_settings_rate_limit(format!("GitHub API Rate Limit: {}/{}", snap.remaining, snap.limit).into());
+                ui.set_settings_rate_limit(
+                    format!("GitHub API Rate Limit: {}/{}", snap.remaining, snap.limit).into(),
+                );
             }
         });
     }
@@ -396,7 +505,12 @@ impl Controller {
                 });
             }
             Err(_) => {
-                let login = { self.state_guard().user_login.clone().unwrap_or_else(|| "GitHub".into()) };
+                let login = {
+                    self.state_guard()
+                        .user_login
+                        .clone()
+                        .unwrap_or_else(|| "GitHub".into())
+                };
                 self.update_github_login_ui(true, &login, None);
             }
         }
@@ -405,33 +519,100 @@ impl Controller {
     // ---------------- Home & Search ----------------
 
     pub async fn load_home_async(&self, platform_filter: String) {
-        self.ui_run(|ui, _| ui.set_home_loading(true));
-        let plat = if platform_filter == "all" { Platform::current() } else { platform_from_str(&platform_filter) };
+        let is_all = platform_filter == "all";
+        let plat = if is_all {
+            Platform::current()
+        } else {
+            platform_from_str(&platform_filter)
+        };
+        let plat_key = platform_filter.clone();
 
-        let (trend_res, new_res, pop_res, ann_res) = tokio::join!(
-            self.inner.github.home_shelf(gs_domain::HomeShelf::Trending, plat, 20),
-            self.inner.github.home_shelf(gs_domain::HomeShelf::NewReleases, plat, 20),
-            self.inner.github.home_shelf(gs_domain::HomeShelf::MostPopular, plat, 20),
+        let (my_seq, cursor) = {
+            let mut st = self.state_guard();
+            st.home_req_seq = st.home_req_seq.wrapping_add(1);
+            let seq = st.home_req_seq;
+            let cur = st.home_feed_cursor.max(1);
+            st.home_feed_cursor = (cur % 8) + 1; // Rotate curated pages on each refresh
+            (seq, cur)
+        };
+
+        let plat_for_ui = plat_key.clone();
+        self.ui_run(move |ui, _| {
+            ui.set_home_loading(true);
+            ui.set_home_platform_filter(plat_for_ui.into());
+        });
+
+        let cat_plat = if is_all { Platform::current() } else { plat };
+        let feed_plat_opt = if is_all { None } else { Some(cat_plat) };
+
+        let (fa_res, fb_res, cat_t, cat_n, cat_p, ann_res) = tokio::join!(
+            self.inner.github.curated_feed(feed_plat_opt, cursor, 30),
+            self.inner
+                .github
+                .curated_feed(feed_plat_opt, cursor + 1, 30),
+            self.inner
+                .github
+                .home_shelf(gs_domain::HomeShelf::Trending, cat_plat, 40),
+            self.inner
+                .github
+                .home_shelf(gs_domain::HomeShelf::NewReleases, cat_plat, 40),
+            self.inner
+                .github
+                .home_shelf(gs_domain::HomeShelf::MostPopular, cat_plat, 40),
             self.inner.github.announcements(),
         );
 
-        let mut trending = trend_res.unwrap_or_default();
-        let mut new_releases = new_res.unwrap_or_default();
-        let mut popular = pop_res.unwrap_or_default();
-
-        {
-            let st = self.state_guard();
-            let hidden = st.hidden_keys.clone();
-            trending.retain(|r| !hidden.contains(&repo_key_of(r)));
-            new_releases.retain(|r| !hidden.contains(&repo_key_of(r)));
-            popular.retain(|r| !hidden.contains(&repo_key_of(r)));
+        // Stale response guard: only apply if this is still the latest home request.
+        if self.state_guard().home_req_seq != my_seq {
+            return;
         }
+
+        let fa = fa_res.unwrap_or_default();
+        let fb = fb_res.unwrap_or_default();
+        let cat_t = cat_t.unwrap_or_default();
+        let cat_n = cat_n.unwrap_or_default();
+        let cat_p = cat_p.unwrap_or_default();
+
+        // Pools: curated feed pages give high-signal everyday apps first; category lists diversify.
+        // We pass feed into pools via stable order then let build_home_shelves score/dedup.
+        let mut trend_pool = Vec::new();
+        trend_pool.extend(fa.iter().cloned().map(|mut r| {
+            r.trending_score += 1_000_000.0;
+            r
+        }));
+        trend_pool.extend(cat_t.iter().cloned());
+
+        let mut new_pool = Vec::new();
+        new_pool.extend(cat_n.iter().cloned());
+        new_pool.extend(fb.iter().cloned());
+
+        let mut pop_pool = Vec::new();
+        pop_pool.extend(cat_p.iter().cloned());
+        pop_pool.extend(fb.iter().cloned());
+
+        let (trending, new_releases, popular) = {
+            let st = self.state_guard();
+            crate::app_state::build_home_shelves(
+                trend_pool,
+                new_pool,
+                pop_pool,
+                plat,
+                is_all,
+                &st.hidden_keys,
+                14,
+            )
+        };
 
         let mut ann_data: Option<(String, String)> = None;
         if let Ok(anns) = ann_res {
             let now = Utc::now();
             for a in anns {
-                let expired = a.expires_at.as_deref().and_then(|e| chrono::DateTime::parse_from_rfc3339(e).ok()).map(|dt| dt < now).unwrap_or(false);
+                let expired = a
+                    .expires_at
+                    .as_deref()
+                    .and_then(|e| chrono::DateTime::parse_from_rfc3339(e).ok())
+                    .map(|dt| dt < now)
+                    .unwrap_or(false);
                 if !expired {
                     ann_data = Some((a.title, a.body));
                     break;
@@ -439,16 +620,42 @@ impl Controller {
             }
         }
 
-        let all_repos: Vec<RepoSummary> = trending.iter().chain(new_releases.iter()).chain(popular.iter()).cloned().collect();
+        let all_repos: Vec<RepoSummary> = trending
+            .iter()
+            .chain(new_releases.iter())
+            .chain(popular.iter())
+            .cloned()
+            .collect();
         let all_repos_for_avatars = all_repos.clone();
 
         self.ui_run(move |ui, ctrl| {
+            let cur_seq = ctrl.state_guard().home_req_seq;
+            if cur_seq != my_seq {
+                return;
+            }
             {
                 let mut st = ctrl.state_guard();
+                let platform_changed = st.last_home_platform != plat_key;
+                st.last_home_platform = plat_key;
                 st.register_repos(&all_repos);
                 st.home_trending = trending;
                 st.home_new = new_releases;
                 st.home_popular = popular;
+                if platform_changed {
+                    st.home_topic.clear();
+                    st.home_topic_key.clear();
+                    ui.set_home_selected_topic("".into());
+                    ui.set_home_topic_title("".into());
+                } else if !st.home_topic.is_empty() {
+                    // Keep topic shelf consistent with active platform filter as well
+                    let mut topic_dedup = HashSet::new();
+                    let current_topic = std::mem::take(&mut st.home_topic);
+                    st.home_topic = current_topic
+                        .into_iter()
+                        .filter(|r| crate::app_state::supports_home_platform(r, plat, is_all))
+                        .filter(|r| topic_dedup.insert(repo_key_of(r)))
+                        .collect();
+                }
                 st.push_all_repo_models(ui, &ctrl.inner.avatars);
             }
             if let Some((t, b)) = ann_data {
@@ -492,20 +699,65 @@ impl Controller {
     }
 
     pub async fn select_topic_async(&self, topic_key: String, platform_filter: String) {
+        // Clicking the already-active topic chip toggles the topic shelf closed.
+        let is_same_open = {
+            let st = self.state_guard();
+            st.home_topic_key == topic_key && !st.home_topic_key.is_empty()
+        };
+        if is_same_open {
+            self.ui_run(|ui, ctrl| {
+                {
+                    let mut st = ctrl.state_guard();
+                    st.home_topic.clear();
+                    st.home_topic_key.clear();
+                    st.push_all_repo_models(ui, &ctrl.inner.avatars);
+                }
+                ui.set_home_selected_topic("".into());
+                ui.set_home_topic_title("".into());
+                ui.set_home_loading(false);
+            });
+            return;
+        }
+
         self.ui_run(|ui, _| ui.set_home_loading(true));
         let cat = topic_from_key(&topic_key);
-        let plat = if platform_filter == "all" { Platform::current() } else { platform_from_str(&platform_filter) };
+        let is_all = platform_filter == "all";
+        let plat = if is_all {
+            Platform::current()
+        } else {
+            platform_from_str(&platform_filter)
+        };
         let repos = if let Some(c) = cat {
-            self.inner.github.topic_bucket_repos(c, plat, 25).await.unwrap_or_default()
+            self.inner
+                .github
+                .topic_bucket_repos(c, plat, 40)
+                .await
+                .unwrap_or_default()
         } else {
             Vec::new()
         };
-        let repos_clone = repos.clone();
+        // Filter by active home platform and deduplicate internally.
+        let mut seen = HashSet::new();
+        let mut deduped: Vec<RepoSummary> = Vec::new();
+        for r in repos {
+            if seen.contains(&repo_key_of(&r)) {
+                continue;
+            }
+            if !crate::app_state::supports_home_platform(&r, plat, is_all) {
+                continue;
+            }
+            seen.insert(repo_key_of(&r));
+            deduped.push(r);
+            if deduped.len() >= 20 {
+                break;
+            }
+        }
+        let repos_clone = deduped.clone();
         self.ui_run(move |ui, ctrl| {
             {
                 let mut st = ctrl.state_guard();
-                st.register_repos(&repos);
-                st.home_topic = repos;
+                st.register_repos(&repos_clone);
+                st.home_topic = deduped;
                 st.home_topic_key = topic_key.clone();
                 let t = topic_title(&topic_key, st.is_zh());
                 ui.set_home_topic_title(t.into());
@@ -521,7 +773,14 @@ impl Controller {
         let is_zh = self.state_guard().is_zh();
         self.ui_run(move |ui, _| {
             ui.set_search_loading(true);
-            ui.set_search_status_text(if is_zh { "搜索中…" } else { "Searching…" }.into());
+            ui.set_search_status_text(
+                if is_zh {
+                    "搜索中…"
+                } else {
+                    "Searching…"
+                }
+                .into(),
+            );
         });
 
         let sort = match params.sort_idx {
@@ -530,20 +789,44 @@ impl Controller {
             3 => SearchSort::Downloads,
             _ => SearchSort::BestMatch,
         };
-        let platform_opt = if params.platform_filter == "all" { None } else { Platform::from_key(&params.platform_filter) };
+        let platform_opt = if params.platform_filter == "all" {
+            None
+        } else {
+            Platform::from_key(&params.platform_filter)
+        };
         let source_host: Option<String> = match params.source_idx {
             1 => Some("codeberg.org".into()),
-            2 => Some(if params.custom_host.trim().is_empty() { "codeberg.org".into() } else { params.custom_host.trim().to_string() }),
+            2 => Some(if params.custom_host.trim().is_empty() {
+                "codeberg.org".into()
+            } else {
+                params.custom_host.trim().to_string()
+            }),
             _ => None,
         };
 
-        let res = self.inner.github.search(&params.query, sort, platform_opt, page, 30, source_host.as_deref()).await;
+        let res = self
+            .inner
+            .github
+            .search(
+                &params.query,
+                sort,
+                platform_opt,
+                page,
+                30,
+                source_host.as_deref(),
+            )
+            .await;
         match res {
             Ok((repos, has_more, _total)) => {
                 if page == 1 && !params.query.trim().is_empty() {
                     let _ = self.inner.db.record_search(&params.query).await;
                 }
-                let history = self.inner.db.list_search_history().await.unwrap_or_default();
+                let history = self
+                    .inner
+                    .db
+                    .list_search_history()
+                    .await
+                    .unwrap_or_default();
                 let repos_clone = repos.clone();
                 let params_q = params.query.clone();
                 self.ui_run(move |ui, ctrl| {
@@ -554,7 +837,8 @@ impl Controller {
                         st.search_page = page;
                         st.search_source_host = source_host;
                         if append {
-                            let existing: HashSet<String> = st.search_results.iter().map(repo_key_of).collect();
+                            let existing: HashSet<String> =
+                                st.search_results.iter().map(repo_key_of).collect();
                             for r in repos {
                                 if !existing.contains(&repo_key_of(&r)) {
                                     st.search_results.push(r);
@@ -571,9 +855,19 @@ impl Controller {
                     ui.set_search_has_more(has_more);
                     ui.set_search_loading(false);
                     let msg = if is_zh {
-                        format!("共显示 {count} 个项目{}", if has_more { "（可加载更多）" } else { "" })
+                        format!(
+                            "共显示 {count} 个项目{}",
+                            if has_more {
+                                "（可加载更多）"
+                            } else {
+                                ""
+                            }
+                        )
                     } else {
-                        format!("Showing {count} repositories{}", if has_more { " (load more)" } else { "" })
+                        format!(
+                            "Showing {count} repositories{}",
+                            if has_more { " (load more)" } else { "" }
+                        )
                     };
                     ui.set_search_status_text(msg.into());
                 });
@@ -592,7 +886,11 @@ impl Controller {
     pub async fn load_starred_async(&self, append: bool) {
         let is_zh = self.state_guard().is_zh();
         self.ui_run(|ui, _| ui.set_starred_loading(true));
-        let page = if append { self.state_guard().starred_page + 1 } else { 1 };
+        let page = if append {
+            self.state_guard().starred_page + 1
+        } else {
+            1
+        };
         match self.inner.github.starred_repos(page, 50).await {
             Ok(items) => {
                 let items_clone = items.clone();
@@ -601,7 +899,8 @@ impl Controller {
                         let mut st = ctrl.state_guard();
                         st.register_repos(&items);
                         if append {
-                            let existing: HashSet<String> = st.starred_items.iter().map(repo_key_of).collect();
+                            let existing: HashSet<String> =
+                                st.starred_items.iter().map(repo_key_of).collect();
                             for r in items {
                                 if !existing.contains(&repo_key_of(&r)) {
                                     st.starred_items.push(r);
@@ -616,7 +915,14 @@ impl Controller {
                         n
                     };
                     ui.set_starred_loading(false);
-                    ui.set_starred_status_text((if is_zh { format!("已加载 {n} 个 Starred 仓库") } else { format!("Loaded {n} starred repositories") }).into());
+                    ui.set_starred_status_text(
+                        (if is_zh {
+                            format!("已加载 {n} 个 Starred 仓库")
+                        } else {
+                            format!("Loaded {n} starred repositories")
+                        })
+                        .into(),
+                    );
                 });
                 self.schedule_repo_avatars(&items_clone);
             }
@@ -633,7 +939,12 @@ impl Controller {
     pub async fn do_fav_tab_async(&self, tab: i32) {
         match tab {
             0 => {
-                let items = self.inner.db.list_favourites(None).await.unwrap_or_default();
+                let items = self
+                    .inner
+                    .db
+                    .list_favourites(None)
+                    .await
+                    .unwrap_or_default();
                 self.ui_run(move |ui, ctrl| {
                     let mut st = ctrl.state_guard();
                     st.register_repos(&items);
@@ -646,12 +957,17 @@ impl Controller {
                 self.ui_run(move |ui, ctrl| {
                     let col_rows: Vec<crate::CollectionRow> = {
                         let mut st = ctrl.state_guard();
-                        st.collections = cols.iter().map(|c| (c.id.clone(), c.name.clone())).collect();
-                        cols.iter().map(|c| crate::CollectionRow {
-                            id: c.id.clone().into(),
-                            name: c.name.clone().into(),
-                            selected: st.active_collection == c.id,
-                        }).collect()
+                        st.collections = cols
+                            .iter()
+                            .map(|c| (c.id.clone(), c.name.clone()))
+                            .collect();
+                        cols.iter()
+                            .map(|c| crate::CollectionRow {
+                                id: c.id.clone().into(),
+                                name: c.name.clone().into(),
+                                selected: st.active_collection == c.id,
+                            })
+                            .collect()
                     };
                     ui.set_fav_collections(rc_model(col_rows));
                 });
@@ -671,22 +987,35 @@ impl Controller {
     }
 
     pub async fn select_collection_async(&self, id: String) {
-        let items = self.inner.db.list_favourites(if id.is_empty() { None } else { Some(id.as_str()) }).await.unwrap_or_default();
+        let items = self
+            .inner
+            .db
+            .list_favourites(if id.is_empty() {
+                None
+            } else {
+                Some(id.as_str())
+            })
+            .await
+            .unwrap_or_default();
         self.ui_run(move |ui, ctrl| {
             let col_rows: Vec<crate::CollectionRow> = {
                 let mut st = ctrl.state_guard();
                 st.active_collection = id.clone();
                 st.register_repos(&items);
                 st.collection_items = items;
-                st.collections.iter().map(|(cid, name)| crate::CollectionRow {
-                    id: cid.clone().into(),
-                    name: name.clone().into(),
-                    selected: cid == &id,
-                }).collect()
+                st.collections
+                    .iter()
+                    .map(|(cid, name)| crate::CollectionRow {
+                        id: cid.clone().into(),
+                        name: name.clone().into(),
+                        selected: cid == &id,
+                    })
+                    .collect()
             };
             ui.set_fav_collections(rc_model(col_rows));
             ui.set_fav_active_collection(id.into());
-            ctrl.state_guard().push_all_repo_models(ui, &ctrl.inner.avatars);
+            ctrl.state_guard()
+                .push_all_repo_models(ui, &ctrl.inner.avatars);
         });
     }
 
@@ -708,19 +1037,28 @@ impl Controller {
                         let added = c.inner.db.toggle_favourite(&repo).await.unwrap_or(false);
                         let rk = repo_key_of(&repo);
                         c.ui_run(move |ui, ctrl| {
-                            {
-                                let mut st = ctrl.state_guard();
-                                if added {
-                                    st.fav_keys.insert(rk.clone());
-                                    st.fav_items.insert(0, repo.clone());
-                                } else {
-                                    st.fav_keys.remove(&rk);
-                                    st.fav_items.retain(|r| repo_key_of(r) != rk);
-                                }
-                                st.push_all_repo_models(ui, &ctrl.inner.avatars);
+                            let mut st = ctrl.state_guard();
+                            if added {
+                                st.fav_keys.insert(rk.clone());
+                                st.fav_items.insert(0, repo.clone());
+                            } else {
+                                st.fav_keys.remove(&rk);
+                                st.fav_items.retain(|r| repo_key_of(r) != rk);
                             }
+                            st.push_all_repo_models(ui, &ctrl.inner.avatars);
                         });
-                        c.toast_pair(if added { "已加入收藏夹 ❤️" } else { "已取消收藏" }, if added { "Added to favourites" } else { "Removed from favourites" });
+                        c.toast_pair(
+                            if added {
+                                "已加入收藏夹 ❤️"
+                            } else {
+                                "已取消收藏"
+                            },
+                            if added {
+                                "Added to favourites"
+                            } else {
+                                "Removed from favourites"
+                            },
+                        );
                     }
                 });
             }
@@ -766,33 +1104,65 @@ impl Controller {
     }
 
     pub async fn quick_download_async(&self, repo: RepoSummary) {
-        self.toast_pair("正在查找适合你平台的安装包…", "Finding the best package for your platform…");
-        let releases = self.inner.github.releases(&repo.owner, &repo.name, &repo.host, 1, 15).await.unwrap_or_default();
+        self.toast_pair(
+            "正在查找适合你平台的安装包…",
+            "Finding the best package for your platform…",
+        );
+        let releases = self
+            .inner
+            .github
+            .releases(&repo.owner, &repo.name, &repo.host, 1, 15)
+            .await
+            .unwrap_or_default();
         let target_plat = Platform::current();
         let arch = gs_domain::Arch::current();
         let (show_arch, install_on_complete) = {
             let st = self.state_guard();
-            (st.tweaks.show_archives, st.tweaks.auto_install_after_download)
+            (
+                st.tweaks.show_archives,
+                st.tweaks.auto_install_after_download,
+            )
         };
 
         for r in releases.iter().filter(|r| !r.draft) {
             let filtered: Vec<ReleaseAsset> = r
                 .assets
                 .iter()
-                .filter(|a| asset_platform::is_installable_for_platform(&a.name, target_plat, show_arch))
+                .filter(|a| {
+                    asset_platform::is_installable_for_platform(&a.name, target_plat, show_arch)
+                })
                 .cloned()
                 .collect();
-            if let Some(chosen) = gs_install::updater::recommended_asset(&filtered, target_plat, arch) {
-                self.enqueue_download(&repo, &r.tag_name, &chosen, install_on_complete, r.assets.clone()).await;
+            if let Some(chosen) =
+                gs_install::updater::recommended_asset(&filtered, target_plat, arch)
+            {
+                self.enqueue_download(
+                    &repo,
+                    &r.tag_name,
+                    &chosen,
+                    install_on_complete,
+                    r.assets.clone(),
+                )
+                .await;
                 return;
             }
         }
 
-        self.toast_pair("未找到当前平台的直接安装包，已为你打开详情页手动挑选", "No exact asset for this platform; opened details to choose manually");
+        self.toast_pair(
+            "未找到当前平台的直接安装包，已为你打开详情页手动挑选",
+            "No exact asset for this platform; opened details to choose manually",
+        );
         self.open_details_inner(repo).await;
     }
 
-    pub async fn enqueue_download(&self, repo: &RepoSummary, tag: &str, asset: &ReleaseAsset, install_now: bool, all_assets: Vec<ReleaseAsset>) -> String {
+    pub async fn enqueue_download(
+        &self,
+        repo: &RepoSummary,
+        tag: &str,
+        asset: &ReleaseAsset,
+        install_now: bool,
+        all_assets: Vec<ReleaseAsset>,
+    ) -> String {
         let checksum_urls = build_checksum_urls(asset, tag, &all_assets);
         let tweaks = self.state_guard().tweaks.clone();
         let req = NewDownloadRequest {
@@ -813,8 +1183,15 @@ impl Controller {
         };
         match self.inner.downloads.clone().enqueue(req, true).await {
             Ok(id) => {
-                let _ = self.inner.db.set_kv(&format!("release_tag_{id}"), tag).await;
-                self.toast_pair(&format!("已加入下载队列：{}", asset.name), &format!("Queued download: {}", asset.name));
+                let _ = self
+                    .inner
+                    .db
+                    .set_kv(&format!("release_tag_{id}"), tag)
+                    .await;
+                self.toast_pair(
+                    &format!("已加入下载队列：{}", asset.name),
+                    &format!("Queued download: {}", asset.name),
+                );
                 let tasks = self.inner.downloads.list_tasks().await;
                 self.refresh_downloads_ui(tasks);
                 id
@@ -843,7 +1220,12 @@ impl Controller {
             st.detail_session
         };
         let _ = self.inner.db.record_view(&repo).await;
-        let fresh_installed = self.inner.db.list_installed_apps().await.unwrap_or_default();
+        let fresh_installed = self
+            .inner
+            .db
+            .list_installed_apps()
+            .await
+            .unwrap_or_default();
         let r_for_ui = repo.clone();
 
         self.ui_run(move |ui, ctrl| {
@@ -853,7 +1235,14 @@ impl Controller {
             ui.set_detail_platform_filter(Platform::current().key().into());
             ui.set_detail_asset_filter_regex("".into());
             ui.set_detail_license_text("".into());
-            ui.set_detail_status_banner((if is_zh { "正在加载版本与智能匹配安装包…" } else { "Loading releases…" }).into());
+            ui.set_detail_status_banner(
+                (if is_zh {
+                    "正在加载版本与智能匹配安装包…"
+                } else {
+                    "Loading releases…"
+                })
+                .into(),
+            );
             ui.set_detail_loading_releases(true);
             ui.set_detail_loading_readme(true);
             ui.set_detail_readme_blocks(rc_model(Vec::new()));
@@ -918,11 +1307,26 @@ impl Controller {
         match releases_res {
             Ok(rels) => {
                 let non_draft: Vec<Release> = rels.into_iter().filter(|r| !r.draft).collect();
-                let latest_body = non_draft.iter().find(|r| !r.prerelease).or_else(|| non_draft.first()).map(|r| r.body.clone()).unwrap_or_default();
-                let tag_label = non_draft.first().map(|r| r.tag_name.clone()).unwrap_or_default();
+                let latest_body = non_draft
+                    .iter()
+                    .find(|r| !r.prerelease)
+                    .or_else(|| non_draft.first())
+                    .map(|r| r.body.clone())
+                    .unwrap_or_default();
+                let tag_label = non_draft
+                    .first()
+                    .map(|r| r.tag_name.clone())
+                    .unwrap_or_default();
 
                 let mirror_tpl = self.active_raw_mirror_template().await;
-                let (cl_blocks, _cl_imgs) = render_markdown_blocks(&latest_body, &owner, &name, &branch, &host, mirror_tpl.as_deref());
+                let (cl_blocks, _cl_imgs) = render_markdown_blocks(
+                    &latest_body,
+                    &owner,
+                    &name,
+                    &branch,
+                    &host,
+                    mirror_tpl.as_deref(),
+                );
                 let count = non_draft.len();
 
                 self.ui_run(move |ui, ctrl| {
@@ -960,12 +1364,21 @@ impl Controller {
         match readme_res {
             Ok(md) => {
                 let mirror_tpl = self.active_raw_mirror_template().await;
-                let (blocks, images) = render_markdown_blocks(&md, &owner, &name, &branch, &host, mirror_tpl.as_deref());
+                let (blocks, images) = render_markdown_blocks(
+                    &md,
+                    &owner,
+                    &name,
+                    &branch,
+                    &host,
+                    mirror_tpl.as_deref(),
+                );
                 self.ui_run(move |ui, ctrl| {
                     {
                         let mut st = ctrl.state_guard();
                         st.readme_blocks = blocks;
-                        ui.set_detail_readme_blocks(rc_model(crate::markdown::to_slint_md(&st.readme_blocks)));
+                        ui.set_detail_readme_blocks(rc_model(crate::markdown::to_slint_md(
+                            &st.readme_blocks,
+                        )));
                     }
                     ui.set_detail_loading_readme(false);
                 });
@@ -1003,7 +1416,12 @@ impl Controller {
                 continue;
             }
             let ck = content_cache_key(&format!("{scope}::{}", b.text));
-            if let Ok(Some(cached)) = self.inner.db.get_cached_translation(&ck, &target.bing_code).await {
+            if let Ok(Some(cached)) = self
+                .inner
+                .db
+                .get_cached_translation(&ck, &target.bing_code)
+                .await
+            {
                 results[i] = Some(cached);
             } else {
                 jobs.push((i, ck, b.text.clone()));
@@ -1037,7 +1455,11 @@ impl Controller {
 
             for item in fetched.into_iter().flatten() {
                 let (i, ck, text, provider) = item;
-                let _ = self.inner.db.put_cached_translation(&ck, &target.bing_code, &provider, &text).await;
+                let _ = self
+                    .inner
+                    .db
+                    .put_cached_translation(&ck, &target.bing_code, &provider, &text)
+                    .await;
                 if used_provider.is_empty() {
                     used_provider = provider;
                 }
@@ -1052,7 +1474,13 @@ impl Controller {
     pub fn trigger_translate(&self, force: bool) {
         let (busy, session_id, readme, changelog, tweaks) = {
             let st = self.state_guard();
-            (st.translate_busy, st.detail_session, st.readme_blocks.clone(), st.changelog_blocks.clone(), st.tweaks.clone())
+            (
+                st.translate_busy,
+                st.detail_session,
+                st.readme_blocks.clone(),
+                st.changelog_blocks.clone(),
+                st.tweaks.clone(),
+            )
         };
         if busy {
             if force {
@@ -1090,7 +1518,13 @@ impl Controller {
 
         self.bg(move |c| async move {
             let (rm_res, rm_count, provider) = c
-                .translate_blocks_async(&readme, &target, &tweaks.libre_translate_url, &tweaks.mymemory_email, &scope)
+                .translate_blocks_async(
+                    &readme,
+                    &target,
+                    &tweaks.libre_translate_url,
+                    &tweaks.mymemory_email,
+                    &scope,
+                )
                 .await;
 
             let cur_session = c.state_guard().detail_session;
@@ -1106,7 +1540,11 @@ impl Controller {
                 ui.set_detail_has_translation(rm_count > 0);
                 let status = if rm_count > 0 {
                     if is_zh {
-                        let prov = if provider.is_empty() { "免费缓存".to_string() } else { provider.clone() };
+                        let prov = if provider.is_empty() {
+                            "免费缓存".to_string()
+                        } else {
+                            provider.clone()
+                        };
                         format!("已翻译为{target_label} · {prov} · 点上方按钮可切回原文")
                     } else {
                         format!("Translated to {target_label} · click above to view original")
@@ -1120,19 +1558,29 @@ impl Controller {
                 };
                 st.translate_status = status.clone();
                 ui.set_detail_translate_status(status.into());
-                ui.set_detail_readme_blocks(rc_model(crate::markdown::to_slint_md(&st.displayed_readme_blocks())));
+                ui.set_detail_readme_blocks(rc_model(crate::markdown::to_slint_md(
+                    &st.displayed_readme_blocks(),
+                )));
             });
 
             if !changelog.is_empty() {
                 let (cl_res, _cl_count, _cl_prov) = c
-                    .translate_blocks_async(&changelog, &target, &tweaks.libre_translate_url, &tweaks.mymemory_email, &scope)
+                    .translate_blocks_async(
+                        &changelog,
+                        &target,
+                        &tweaks.libre_translate_url,
+                        &tweaks.mymemory_email,
+                        &scope,
+                    )
                     .await;
                 let cur_session2 = c.state_guard().detail_session;
                 if cur_session2 == session_id {
                     c.ui_run(move |ui, ctrl| {
                         let mut st = ctrl.state_guard();
                         st.changelog_trans_text = cl_res;
-                        ui.set_detail_changelog_blocks(rc_model(crate::markdown::to_slint_md(&st.displayed_changelog_blocks())));
+                        ui.set_detail_changelog_blocks(rc_model(crate::markdown::to_slint_md(
+                            &st.displayed_changelog_blocks(),
+                        )));
                     });
                 }
             }
@@ -1159,7 +1607,11 @@ impl Controller {
         if mirror_id == "auto" {
             return None; // Direct raw via rustls is reliable; users can pin a specific mirror for acceleration
         }
-        self.inner.mirrors.find_mirror(&mirror_id).await.and_then(|m| m.url_template)
+        self.inner
+            .mirrors
+            .find_mirror(&mirror_id)
+            .await
+            .and_then(|m| m.url_template)
     }
 
     pub fn load_readme_images(&self, images: Vec<(usize, String)>) {
@@ -1178,10 +1630,15 @@ impl Controller {
                     tokio::task::spawn_blocking(move || {
                         let img = image::load_from_memory(&bytes).ok()?;
                         let thumb = img.thumbnail(1100, 800);
-                        let disp_h = ((thumb.height() as f32 / thumb.width().max(1) as f32) * 900.0).clamp(60.0, 380.0) as i32;
+                        let disp_h = ((thumb.height() as f32 / thumb.width().max(1) as f32) * 900.0)
+                            .clamp(60.0, 380.0) as i32;
                         let rgba = thumb.to_rgba8();
                         let (tw, th) = rgba.dimensions();
-                        let px = PixelImage { bytes: std::sync::Arc::new(rgba.into_raw()), width: tw, height: th };
+                        let px = PixelImage {
+                            bytes: std::sync::Arc::new(rgba.into_raw()),
+                            width: tw,
+                            height: th,
+                        };
                         Some((px, disp_h))
                     })
                     .await
@@ -1215,10 +1672,15 @@ impl Controller {
                 self.bg(move |c| async move {
                     let info = {
                         let st = c.state_guard();
-                        (st.detail_repo.clone(), st.rec_asset.clone(), st.rec_release_tag.clone())
+                        (
+                            st.detail_repo.clone(),
+                            st.rec_asset.clone(),
+                            st.rec_release_tag.clone(),
+                        )
                     };
                     if let (Some(repo), Some(asset), Some(tag)) = info {
-                        c.enqueue_download(&repo, &tag, &asset, install_now, Vec::new()).await;
+                        c.enqueue_download(&repo, &tag, &asset, install_now, Vec::new())
+                            .await;
                     }
                 });
             }
@@ -1227,10 +1689,14 @@ impl Controller {
                 self.bg(move |c| async move {
                     let info = {
                         let st = c.state_guard();
-                        st.asset_map.get(&val_s).cloned().map(|(asset, tag)| (st.detail_repo.clone(), asset, tag))
+                        st.asset_map
+                            .get(&val_s)
+                            .cloned()
+                            .map(|(asset, tag)| (st.detail_repo.clone(), asset, tag))
                     };
                     if let Some((Some(repo), asset, tag)) = info {
-                        c.enqueue_download(&repo, &tag, &asset, install_now, Vec::new()).await;
+                        c.enqueue_download(&repo, &tag, &asset, install_now, Vec::new())
+                            .await;
                     }
                 });
             }
@@ -1238,7 +1704,10 @@ impl Controller {
                 self.ui_run(|ui, ctrl| {
                     let (rows, title) = {
                         let st = ctrl.state_guard();
-                        let target_rel = st.releases_raw.iter().find(|r| Some(&r.tag_name) == st.rec_release_tag.as_ref())
+                        let target_rel = st
+                            .releases_raw
+                            .iter()
+                            .find(|r| Some(&r.tag_name) == st.rec_release_tag.as_ref())
                             .or_else(|| st.releases_raw.iter().find(|r| !r.assets.is_empty()))
                             .or_else(|| st.releases_raw.first());
                         let mut rows = Vec::new();
@@ -1249,7 +1718,12 @@ impl Controller {
                                 if asset_platform::is_checksum_or_signature_asset(&a.name) {
                                     continue;
                                 }
-                                rows.push(crate::models_map::asset_row(a, st.rec_asset.as_ref().map(|x| x.id == a.id).unwrap_or(false), None, Platform::current()));
+                                rows.push(crate::models_map::asset_row(
+                                    a,
+                                    st.rec_asset.as_ref().map(|x| x.id == a.id).unwrap_or(false),
+                                    None,
+                                    Platform::current(),
+                                ));
                             }
                         }
                         (rows, title)
@@ -1312,8 +1786,12 @@ impl Controller {
                         st.readme_show_translated = false;
                     }
                     ui.set_detail_show_translated(st.readme_show_translated);
-                    ui.set_detail_readme_blocks(rc_model(crate::markdown::to_slint_md(&st.displayed_readme_blocks())));
-                    ui.set_detail_changelog_blocks(rc_model(crate::markdown::to_slint_md(&st.displayed_changelog_blocks())));
+                    ui.set_detail_readme_blocks(rc_model(crate::markdown::to_slint_md(
+                        &st.displayed_readme_blocks(),
+                    )));
+                    ui.set_detail_changelog_blocks(rc_model(crate::markdown::to_slint_md(
+                        &st.displayed_changelog_blocks(),
+                    )));
                 });
             }
             "retranslate" => {
@@ -1323,7 +1801,12 @@ impl Controller {
                 self.bg(|c| async move {
                     let repo = c.state_guard().detail_repo.clone();
                     if let Some(repo) = repo {
-                        if let Ok(rels) = c.inner.github.releases(&repo.owner, &repo.name, &repo.host, 1, 30).await {
+                        if let Ok(rels) = c
+                            .inner
+                            .github
+                            .releases(&repo.owner, &repo.name, &repo.host, 1, 30)
+                            .await
+                        {
                             c.ui_run(move |ui, ctrl| {
                                 let mut st = ctrl.state_guard();
                                 st.releases_raw = rels.into_iter().filter(|r| !r.draft).collect();
@@ -1340,9 +1823,20 @@ impl Controller {
                 self.bg(|c| async move {
                     let repo = c.state_guard().detail_repo.clone();
                     if let Some(r) = repo {
-                        match c.inner.github.license_text(&r.owner, &r.name, &r.default_branch, &r.host).await {
-                            Ok(txt) => c.ui_run(move |ui, _| ui.set_detail_license_text(txt.chars().take(8000).collect::<String>().into())),
-                            Err(_) => c.ui_run(move |ui, _| ui.set_detail_license_text("LICENSE file not found via API".into())),
+                        match c
+                            .inner
+                            .github
+                            .license_text(&r.owner, &r.name, &r.default_branch, &r.host)
+                            .await
+                        {
+                            Ok(txt) => c.ui_run(move |ui, _| {
+                                ui.set_detail_license_text(
+                                    txt.chars().take(8000).collect::<String>().into(),
+                                )
+                            }),
+                            Err(_) => c.ui_run(move |ui, _| {
+                                ui.set_detail_license_text("LICENSE file not found via API".into())
+                            }),
                         }
                     }
                 });
@@ -1357,7 +1851,12 @@ impl Controller {
     pub fn handle_asset_dialog_action(&self, action: &str, asset_id_str: &str) {
         match action {
             "copy" => {
-                let url = self.state_guard().asset_map.get(asset_id_str).map(|(a, _)| a.browser_download_url.clone()).unwrap_or_default();
+                let url = self
+                    .state_guard()
+                    .asset_map
+                    .get(asset_id_str)
+                    .map(|(a, _)| a.browser_download_url.clone())
+                    .unwrap_or_default();
                 if !url.is_empty() {
                     self.copy_text(url);
                 }
@@ -1368,11 +1867,15 @@ impl Controller {
                 self.bg(move |c| async move {
                     let info = {
                         let st = c.state_guard();
-                        st.asset_map.get(&id).cloned().map(|(a, tag)| (st.detail_repo.clone(), a, tag))
+                        st.asset_map
+                            .get(&id)
+                            .cloned()
+                            .map(|(a, tag)| (st.detail_repo.clone(), a, tag))
                     };
                     if let Some((Some(repo), asset, tag)) = info {
                         c.ui_run(|ui, _| ui.set_show_asset_dialog(false));
-                        c.enqueue_download(&repo, &tag, &asset, install_now, Vec::new()).await;
+                        c.enqueue_download(&repo, &tag, &asset, install_now, Vec::new())
+                            .await;
                     }
                 });
             }
@@ -1409,13 +1912,25 @@ impl Controller {
 
     pub fn update_installed_app(&self, app_id: String) {
         self.bg(move |c| async move {
-            let Some(app) = c.inner.db.get_installed_app(&app_id).await.unwrap_or(None) else { return };
+            let Some(app) = c.inner.db.get_installed_app(&app_id).await.unwrap_or(None) else {
+                return;
+            };
             let target = if let Some(t) = gs_install::updater::stored_update_target(&app) {
                 Some(t)
             } else {
-                let releases = c.inner.github.releases(&app.owner, &app.repo, &app.host, 1, 20).await.unwrap_or_default();
+                let releases = c
+                    .inner
+                    .github
+                    .releases(&app.owner, &app.repo, &app.host, 1, 20)
+                    .await
+                    .unwrap_or_default();
                 let tweaks = c.state_guard().tweaks.clone();
-                let updated = gs_install::updater::compute_update(&app, &releases, &tweaks, std::slice::from_ref(&app));
+                let updated = gs_install::updater::compute_update(
+                    &app,
+                    &releases,
+                    &tweaks,
+                    std::slice::from_ref(&app),
+                );
                 let _ = c.inner.db.upsert_installed_app(&updated).await;
                 gs_install::updater::stored_update_target(&updated)
             };
@@ -1435,11 +1950,15 @@ impl Controller {
                             created_at: None,
                             updated_at: None,
                         };
-                        c.enqueue_download(&repo, &t.release_tag, &asset, true, Vec::new()).await;
+                        c.enqueue_download(&repo, &t.release_tag, &asset, true, Vec::new())
+                            .await;
                         c.toast_pair("开始下载更新版本", "Downloading update");
                     }
                 }
-                _ => c.toast_pair("当前已是最新版本或未找到适用更新包", "Already up to date or no matching asset"),
+                _ => c.toast_pair(
+                    "当前已是最新版本或未找到适用更新包",
+                    "Already up to date or no matching asset",
+                ),
             }
         });
     }
@@ -1453,11 +1972,17 @@ impl Controller {
         if app.owner == "external" || app.repo.is_empty() {
             return None;
         }
-        self.inner.github.get_repo(&app.owner, &app.repo, &app.host).await.ok()
+        self.inner
+            .github
+            .get_repo(&app.owner, &app.repo, &app.host)
+            .await
+            .ok()
     }
 
     pub async fn install_from_task_async(&self, task_id: &str) {
-        let Some(task) = self.inner.downloads.get_task(task_id).await else { return };
+        let Some(task) = self.inner.downloads.get_task(task_id).await else {
+            return;
+        };
         let release_tag = self
             .inner
             .db
@@ -1489,22 +2014,36 @@ impl Controller {
             Ok(app) => {
                 self.refresh_installed_from_db().await;
                 if app.pending_install {
-                    self.toast_pair("安装向导已启动，请按屏幕提示完成安装", "Installer launched — follow the setup wizard");
+                    self.toast_pair(
+                        "安装向导已启动，请按屏幕提示完成安装",
+                        "Installer launched — follow the setup wizard",
+                    );
                 } else {
-                    self.toast_pair(&format!("已安装/解压成功：{}", app.app_name), &format!("Installed: {}", app.app_name));
+                    self.toast_pair(
+                        &format!("已安装/解压成功：{}", app.app_name),
+                        &format!("Installed: {}", app.app_name),
+                    );
                 }
             }
             Err(DomainError::Unsupported(msg)) => {
                 self.toast(&msg);
             }
             Err(e) => {
-                self.toast_pair(&format!("安装未完成：{}", e.kind_key()), &format!("Install failed: {}", e.kind_key()));
+                self.toast_pair(
+                    &format!("安装未完成：{}", e.kind_key()),
+                    &format!("Install failed: {}", e.kind_key()),
+                );
             }
         }
     }
 
     pub async fn refresh_installed_from_db(&self) {
-        let apps = self.inner.db.list_installed_apps().await.unwrap_or_default();
+        let apps = self
+            .inner
+            .db
+            .list_installed_apps()
+            .await
+            .unwrap_or_default();
         self.ui_run(move |ui, ctrl| {
             let mut st = ctrl.state_guard();
             st.installed = apps;
@@ -1522,7 +2061,12 @@ impl Controller {
             ui.set_lib_busy(true);
             ui.set_lib_status_text("正在检查所有已安装应用的更新…".into());
         });
-        let apps = self.inner.db.list_installed_apps().await.unwrap_or_default();
+        let apps = self
+            .inner
+            .db
+            .list_installed_apps()
+            .await
+            .unwrap_or_default();
         let tweaks = self.state_guard().tweaks.clone();
 
         let mut repo_keys: Vec<(String, String, String, String)> = Vec::new();
@@ -1530,23 +2074,37 @@ impl Controller {
         for a in &apps {
             let rk = a.repo_key();
             if seen.insert(rk) {
-                repo_keys.push((a.repo_key(), a.owner.clone(), a.repo.clone(), a.host.clone()));
+                repo_keys.push((
+                    a.repo_key(),
+                    a.owner.clone(),
+                    a.repo.clone(),
+                    a.host.clone(),
+                ));
             }
         }
 
         let gh = &self.inner.github;
-        let releases_vec: Vec<(String, Vec<Release>)> = futures::future::join_all(
-            repo_keys.into_iter().map(|(rk, owner, repo, host)| async move {
-                let rels = gh.releases(&owner, &repo, &host, 1, 25).await.unwrap_or_default();
-                (rk, rels)
-            })
-        ).await;
+        let releases_vec: Vec<(String, Vec<Release>)> =
+            futures::future::join_all(repo_keys.into_iter().map(
+                |(rk, owner, repo, host)| async move {
+                    let rels = gh
+                        .releases(&owner, &repo, &host, 1, 25)
+                        .await
+                        .unwrap_or_default();
+                    (rk, rels)
+                },
+            ))
+            .await;
 
         let mut map = HashMap::new();
         for (k, v) in releases_vec {
             map.insert(k, v);
         }
-        let updated = self.inner.installer.check_updates_for(&apps, &map, &tweaks).await;
+        let updated = self
+            .inner
+            .installer
+            .check_updates_for(&apps, &map, &tweaks)
+            .await;
         let upd_count = updated.iter().filter(|a| a.update_available).count();
 
         self.ui_run(move |ui, _| {
@@ -1554,7 +2112,10 @@ impl Controller {
             ui.set_lib_status_text(format!("检查完成：发现 {upd_count} 个可更新应用").into());
         });
         self.refresh_installed_from_db().await;
-        self.toast_pair(&format!("检查更新完成：发现 {upd_count} 个可用更新"), &format!("Update check complete: {upd_count} updates found"));
+        self.toast_pair(
+            &format!("检查更新完成：发现 {upd_count} 个可用更新"),
+            &format!("Update check complete: {upd_count} updates found"),
+        );
     }
 
     pub async fn scan_system_async(&self) {
@@ -1568,12 +2129,22 @@ impl Controller {
                 self.ui_run(move |ui, ctrl| {
                     {
                         let mut st = ctrl.state_guard();
-                        st.system_packages = pkgs.into_iter().map(|pkg| SystemPackageOwned { pkg, imported: false, matched_repo: String::new() }).collect();
+                        st.system_packages = pkgs
+                            .into_iter()
+                            .map(|pkg| SystemPackageOwned {
+                                pkg,
+                                imported: false,
+                                matched_repo: String::new(),
+                            })
+                            .collect();
                         st.system_filtered = st.system_packages.clone();
                         st.push_system_models(ui);
                     }
                     ui.set_lib_busy(false);
-                    ui.set_lib_status_text(format!("扫描到 {count} 个本机软件（点击「匹配 GitHub」可自动关联仓库）").into());
+                    ui.set_lib_status_text(
+                        format!("扫描到 {count} 个本机软件（点击「匹配 GitHub」可自动关联仓库）")
+                            .into(),
+                    );
                 });
             }
             Err(_) => {
@@ -1593,7 +2164,14 @@ impl Controller {
                 st.system_filtered = if q.is_empty() {
                     st.system_packages.clone()
                 } else {
-                    st.system_packages.iter().filter(|p| p.pkg.name.to_lowercase().contains(&q) || p.pkg.publisher.to_lowercase().contains(&q)).cloned().collect()
+                    st.system_packages
+                        .iter()
+                        .filter(|p| {
+                            p.pkg.name.to_lowercase().contains(&q)
+                                || p.pkg.publisher.to_lowercase().contains(&q)
+                        })
+                        .cloned()
+                        .collect()
                 };
                 st.push_system_models(ui);
             }
@@ -1605,7 +2183,13 @@ impl Controller {
             ui.set_lib_busy(true);
             ui.set_lib_status_text("正在通过官方接口匹配 GitHub 仓库…".into());
         });
-        let candidates: Vec<gs_domain::SystemPackage> = self.state_guard().system_packages.iter().take(200).map(|p| p.pkg.clone()).collect();
+        let candidates: Vec<gs_domain::SystemPackage> = self
+            .state_guard()
+            .system_packages
+            .iter()
+            .take(200)
+            .map(|p| p.pkg.clone())
+            .collect();
         if candidates.is_empty() {
             self.ui_run(|ui, _| {
                 ui.set_lib_busy(false);
@@ -1614,38 +2198,60 @@ impl Controller {
             return;
         }
 
-        match self.inner.github.external_match(Platform::current(), &candidates).await {
+        match self
+            .inner
+            .github
+            .external_match(Platform::current(), &candidates)
+            .await
+        {
             Ok(entries) => {
                 self.ui_run(move |ui, ctrl| {
                     let matched = {
                         let mut st = ctrl.state_guard();
                         for entry in entries {
                             if let Some(first) = entry.candidates.first() {
-                                st.system_repo_map.insert(entry.package_name.clone(), format!("{}/{}", first.owner, first.repo));
+                                st.system_repo_map.insert(
+                                    entry.package_name.clone(),
+                                    format!("{}/{}", first.owner, first.repo),
+                                );
                             }
                         }
                         let map = st.system_repo_map.clone();
                         for item in &mut st.system_packages {
-                            if let Some(m) = map.get(&item.pkg.install_location).or_else(|| map.get(&item.pkg.name)) {
+                            if let Some(m) = map
+                                .get(&item.pkg.install_location)
+                                .or_else(|| map.get(&item.pkg.name))
+                            {
                                 item.matched_repo = m.clone();
                             }
                         }
                         let snapshot = st.system_packages.clone();
                         for item in &mut st.system_filtered {
-                            if let Some(src) = snapshot.iter().find(|p| p.pkg.name == item.pkg.name && p.pkg.version == item.pkg.version) {
+                            if let Some(src) = snapshot.iter().find(|p| {
+                                p.pkg.name == item.pkg.name && p.pkg.version == item.pkg.version
+                            }) {
                                 item.matched_repo = src.matched_repo.clone();
                             }
                         }
-                        let m = st.system_packages.iter().filter(|p| !p.matched_repo.is_empty()).count();
+                        let m = st
+                            .system_packages
+                            .iter()
+                            .filter(|p| !p.matched_repo.is_empty())
+                            .count();
                         st.push_system_models(ui);
                         m
                     };
                     ui.set_lib_busy(false);
-                    ui.set_lib_status_text(format!("匹配完成：{matched} 个本机软件已关联到 GitHub 仓库").into());
+                    ui.set_lib_status_text(
+                        format!("匹配完成：{matched} 个本机软件已关联到 GitHub 仓库").into(),
+                    );
                 });
             }
             Err(e) => {
-                let msg = format!("GitHub 匹配服务暂不可用（{}），仍可点击「导入」手动加入应用库", e.kind_key());
+                let msg = format!(
+                    "GitHub 匹配服务暂不可用（{}），仍可点击「导入」手动加入应用库",
+                    e.kind_key()
+                );
                 self.ui_run(move |ui, _| {
                     ui.set_lib_busy(false);
                     ui.set_lib_status_text(msg.into());
@@ -1661,19 +2267,34 @@ impl Controller {
         let mut matched_repo: Option<RepoSummary> = None;
         if !item.matched_repo.is_empty() {
             if let Some((owner, name)) = item.matched_repo.split_once('/') {
-                matched_repo = self.inner.github.get_repo(owner, name, "github.com").await.ok();
+                matched_repo = self
+                    .inner
+                    .github
+                    .get_repo(owner, name, "github.com")
+                    .await
+                    .ok();
             }
         }
         let mut pkg = item.pkg.clone();
         if pkg.version.is_empty() {
             if let Some(r) = &matched_repo {
-                if let Ok(rel) = self.inner.github.latest_release(&r.owner, &r.name, &r.host).await {
+                if let Ok(rel) = self
+                    .inner
+                    .github
+                    .latest_release(&r.owner, &r.name, &r.host)
+                    .await
+                {
                     pkg.version = rel.tag_name;
                 }
             }
         }
         let pkg_name = pkg.name.clone();
-        match self.inner.installer.record_external_package(&pkg, matched_repo.as_ref()).await {
+        match self
+            .inner
+            .installer
+            .record_external_package(&pkg, matched_repo.as_ref())
+            .await
+        {
             Ok(_) => {
                 self.refresh_installed_from_db().await;
                 self.ui_run(move |ui, ctrl| {
@@ -1717,29 +2338,30 @@ impl Controller {
 
     pub async fn run_confirm_action(&self, action_key: &str, arg: &str) {
         match action_key {
-            "uninstall-app" => {
-                match self.inner.installer.uninstall(arg).await {
-                    Ok(UninstallOutcome::RemovedCompletely) => {
-                        self.toast_pair("已彻底卸载并移除记录", "Uninstalled and record removed");
-                        self.refresh_installed_from_db().await;
-                    }
-                    Ok(UninstallOutcome::UninstallerLaunched) => {
-                        self.toast_pair("已启动系统卸载程序（15 秒后自动清理列表记录）", "Uninstaller launched");
-                        let id = arg.to_string();
-                        self.bg(move |c| async move {
-                            tokio::time::sleep(Duration::from_secs(15)).await;
-                            let _ = c.inner.installer.forget(&id).await;
-                            c.refresh_installed_from_db().await;
-                        });
-                    }
-                    Ok(UninstallOutcome::NeedsManualRemoval) => {
-                        let _ = self.inner.installer.forget(arg).await;
-                        self.refresh_installed_from_db().await;
-                        self.toast_pair("已移除跟踪记录（残留目录可手动删除）", "Tracking removed");
-                    }
-                    Err(_) => self.toast_pair("卸载操作未完成", "Uninstall failed"),
+            "uninstall-app" => match self.inner.installer.uninstall(arg).await {
+                Ok(UninstallOutcome::RemovedCompletely) => {
+                    self.toast_pair("已彻底卸载并移除记录", "Uninstalled and record removed");
+                    self.refresh_installed_from_db().await;
                 }
-            }
+                Ok(UninstallOutcome::UninstallerLaunched) => {
+                    self.toast_pair(
+                        "已启动系统卸载程序（15 秒后自动清理列表记录）",
+                        "Uninstaller launched",
+                    );
+                    let id = arg.to_string();
+                    self.bg(move |c| async move {
+                        tokio::time::sleep(Duration::from_secs(15)).await;
+                        let _ = c.inner.installer.forget(&id).await;
+                        c.refresh_installed_from_db().await;
+                    });
+                }
+                Ok(UninstallOutcome::NeedsManualRemoval) => {
+                    let _ = self.inner.installer.forget(arg).await;
+                    self.refresh_installed_from_db().await;
+                    self.toast_pair("已移除跟踪记录（残留目录可手动删除）", "Tracking removed");
+                }
+                Err(_) => self.toast_pair("卸载操作未完成", "Uninstall failed"),
+            },
             "logout" => {
                 self.inner.auth.logout();
                 self.save_secrets(|s| {
@@ -1799,7 +2421,13 @@ impl Controller {
             if let Some(h) = u.host_str() {
                 host = h.to_string();
             }
-            q = u.path().trim_matches('/').split('/').next().unwrap_or("").to_string();
+            q = u
+                .path()
+                .trim_matches('/')
+                .split('/')
+                .next()
+                .unwrap_or("")
+                .to_string();
         } else if let Some((user, h)) = q.split_once('@') {
             if h.contains('.') {
                 host = h.to_string();
@@ -1834,11 +2462,18 @@ impl Controller {
                 let is_zh = self.state_guard().is_zh();
                 let stats = format!(
                     "{}: {}    ·    {}: {}    ·    {}: {}",
-                    if is_zh { "关注者" } else { "Followers" }, profile.followers,
-                    if is_zh { "正在关注" } else { "Following" }, profile.following,
-                    if is_zh { "公开仓库" } else { "Repos" }, profile.public_repos,
+                    if is_zh { "关注者" } else { "Followers" },
+                    profile.followers,
+                    if is_zh { "正在关注" } else { "Following" },
+                    profile.following,
+                    if is_zh { "公开仓库" } else { "Repos" },
+                    profile.public_repos,
                 );
-                let meta = [profile.company.clone(), profile.location.clone()].into_iter().flatten().collect::<Vec<_>>().join("  ·  ");
+                let meta = [profile.company.clone(), profile.location.clone()]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join("  ·  ");
                 let repos_for_avatars = repos_sorted.clone();
 
                 self.ui_run(move |ui, ctrl| {
@@ -1868,7 +2503,10 @@ impl Controller {
             }
             (Err(e), _) => {
                 self.ui_run(|ui, _| ui.set_dev_loading(false));
-                self.toast_pair("未找到该用户", &format!("Developer lookup failed: {}", e.kind_key()));
+                self.toast_pair(
+                    "未找到该用户",
+                    &format!("Developer lookup failed: {}", e.kind_key()),
+                );
             }
         }
     }
@@ -1887,7 +2525,13 @@ impl Controller {
                     };
                 }
                 "accent" => st.tweaks.accent_color = snapshot.accent_color,
-                "lang" => st.tweaks.language = if snapshot.lang_idx == 1 { Language::En } else { Language::ZhCn },
+                "lang" => {
+                    st.tweaks.language = if snapshot.lang_idx == 1 {
+                        Language::En
+                    } else {
+                        Language::ZhCn
+                    }
+                }
                 "threads" => {
                     st.tweaks.connections_per_download = (snapshot.threads as u32).clamp(1, 256);
                     st.tweaks.concurrent_downloads = (snapshot.concurrent as u32).clamp(1, 16);
@@ -1898,7 +2542,9 @@ impl Controller {
                     st.tweaks.verify_sha256 = snapshot.verify_sha;
                     st.tweaks.show_archives = snapshot.show_archives;
                     st.tweaks.backend_enabled = snapshot.backend_enabled;
-                    self.inner.http.set_backend_enabled(snapshot.backend_enabled);
+                    self.inner
+                        .http
+                        .set_backend_enabled(snapshot.backend_enabled);
                     st.tweaks.auto_translate_details = snapshot.auto_translate;
                 }
                 "translate-extra" => {
@@ -1913,7 +2559,15 @@ impl Controller {
 
         let tweaks = self.state_guard().tweaks.clone();
         let _ = self.inner.db.save_tweaks(&tweaks).await;
-        self.inner.downloads.update_config(tweaks.concurrent_downloads, tweaks.connections_per_download, &tweaks.mirror_id, tweaks.verify_sha256).await;
+        self.inner
+            .downloads
+            .update_config(
+                tweaks.concurrent_downloads,
+                tweaks.connections_per_download,
+                &tweaks.mirror_id,
+                tweaks.verify_sha256,
+            )
+            .await;
         self.inner.mirrors.sync_from_tweaks(&tweaks).await;
 
         if kind == "translate-extra" {
@@ -1935,9 +2589,14 @@ impl Controller {
     }
 
     pub async fn apply_proxy_async(&self, enabled: bool, url: String) {
-        let proxy = ProxyConfig { enabled, url: url.trim().to_string() };
+        let proxy = ProxyConfig {
+            enabled,
+            url: url.trim().to_string(),
+        };
         if enabled && proxy.url.is_empty() {
-            self.ui_run(|ui, _| ui.set_settings_proxy_status("请填写代理地址，例如 http://127.0.0.1:7890".into()));
+            self.ui_run(|ui, _| {
+                ui.set_settings_proxy_status("请填写代理地址，例如 http://127.0.0.1:7890".into())
+            });
             return;
         }
         match self.inner.http.set_proxy(proxy.clone()) {
@@ -1948,32 +2607,58 @@ impl Controller {
                 }
                 let t = self.state_guard().tweaks.clone();
                 let _ = self.inner.db.save_tweaks(&t).await;
-                self.ui_run(|ui, _| ui.set_settings_proxy_status("代理已应用，正在测试 GitHub 连通性…".into()));
+                self.ui_run(|ui, _| {
+                    ui.set_settings_proxy_status("代理已应用，正在测试 GitHub 连通性…".into())
+                });
 
                 if let Ok(client) = HttpContext::build_client(&proxy, 12) {
                     match client.get("https://api.github.com/rate_limit").send().await {
                         Ok(r) if r.status().is_success() => {
-                            self.ui_run(|ui, _| ui.set_settings_proxy_status("√ 代理连接正常，GitHub API 可达（未改动系统代理）".into()));
+                            self.ui_run(|ui, _| {
+                                ui.set_settings_proxy_status(
+                                    "√ 代理连接正常，GitHub API 可达（未改动系统代理）".into(),
+                                )
+                            });
                         }
                         _ => {
-                            self.ui_run(|ui, _| ui.set_settings_proxy_status("⚠ 代理已保存，但连接 GitHub 测试超时/失败，请检查地址端口".into()));
+                            self.ui_run(|ui, _| {
+                                ui.set_settings_proxy_status(
+                                    "⚠ 代理已保存，但连接 GitHub 测试超时/失败，请检查地址端口"
+                                        .into(),
+                                )
+                            });
                         }
                     }
                 }
             }
             Err(e) => {
-                self.ui_run(move |ui, _| ui.set_settings_proxy_status(format!("代理地址无效: {e}").into()));
+                self.ui_run(move |ui, _| {
+                    ui.set_settings_proxy_status(format!("代理地址无效: {e}").into())
+                });
             }
         }
     }
 
     pub async fn test_mirrors_async(&self) {
-        self.ui_run(|ui, _| ui.set_settings_mirror_status("正在并发测速所有镜像（约 8 秒）…".into()));
+        self.ui_run(|ui, _| {
+            ui.set_settings_mirror_status("正在并发测速所有镜像（约 8 秒）…".into())
+        });
         let mirrors = self.inner.mirrors.probe_all().await;
-        let best = mirrors.iter().filter(|m| m.id != "direct").filter_map(|m| m.latency_ms.map(|ms| (m.name.clone(), ms))).min_by_key(|(_, ms)| *ms);
+        let best = mirrors
+            .iter()
+            .filter(|m| m.id != "direct")
+            .filter_map(|m| m.latency_ms.map(|ms| (m.name.clone(), ms)))
+            .min_by_key(|(_, ms)| *ms);
 
         self.ui_run(move |ui, ctrl| {
-            let rows = ctrl.state_guard().build_mirror_rows(&mirrors, &ctrl.inner.mirror_health.lock().unwrap_or_else(|e| e.into_inner()));
+            let rows = ctrl.state_guard().build_mirror_rows(
+                &mirrors,
+                &ctrl
+                    .inner
+                    .mirror_health
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()),
+            );
             ui.set_settings_mirrors(rc_model(rows));
             let msg = match best {
                 Some((name, ms)) => format!("测速完成！最快社区镜像: {name}（{ms} ms）"),
@@ -1986,15 +2671,25 @@ impl Controller {
     pub async fn add_custom_mirror_async(&self, template: String) {
         let t = template.trim().to_string();
         if !t.starts_with("http") {
-            self.toast_pair("镜像模板需以 https:// 开头，并包含 {url}", "Mirror template must start with https:// and contain {url}");
+            self.toast_pair(
+                "镜像模板需以 https:// 开头，并包含 {url}",
+                "Mirror template must start with https:// and contain {url}",
+            );
             return;
         }
         let id = format!("custom_{}", &uuid::Uuid::new_v4().to_string()[..8]);
-        let name = url::Url::parse(&t).ok().and_then(|u| u.host_str().map(|s| s.to_string())).unwrap_or_else(|| "Custom Mirror".into());
+        let name = url::Url::parse(&t)
+            .ok()
+            .and_then(|u| u.host_str().map(|s| s.to_string()))
+            .unwrap_or_else(|| "Custom Mirror".into());
         let m = MirrorConfig {
             id,
             name,
-            url_template: Some(if t.contains("{url}") { t } else { format!("{t}/{{url}}") }),
+            url_template: Some(if t.contains("{url}") {
+                t
+            } else {
+                format!("{t}/{{url}}")
+            }),
             mirror_type: MirrorType::Custom,
             latency_ms: None,
             enabled: true,
@@ -2022,7 +2717,15 @@ impl Controller {
         }
         let tweaks = self.state_guard().tweaks.clone();
         let _ = self.inner.db.save_tweaks(&tweaks).await;
-        self.inner.downloads.update_config(tweaks.concurrent_downloads, tweaks.connections_per_download, &tweaks.mirror_id, tweaks.verify_sha256).await;
+        self.inner
+            .downloads
+            .update_config(
+                tweaks.concurrent_downloads,
+                tweaks.connections_per_download,
+                &tweaks.mirror_id,
+                tweaks.verify_sha256,
+            )
+            .await;
         self.inner.mirrors.sync_from_tweaks(&tweaks).await;
         let mid = self.state_guard().tweaks.mirror_id.clone();
         self.ui_run(move |ui, _| ui.set_settings_mirror_id(mid.into()));
@@ -2050,10 +2753,19 @@ impl Controller {
                     s.host_tokens.retain(|x| x.host != normalized);
                     s.host_tokens.push(entry);
                 });
-                let list = { self.inner.secrets.lock().unwrap_or_else(|e| e.into_inner()).host_tokens.clone() };
+                let list = {
+                    self.inner
+                        .secrets
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .host_tokens
+                        .clone()
+                };
                 self.ui_run(move |ui, ctrl| {
                     ui.set_settings_token_value("".into());
-                    ui.set_settings_token_status(format!("已验证并加密保存（用户: {login_name}）").into());
+                    ui.set_settings_token_status(
+                        format!("已验证并加密保存（用户: {login_name}）").into(),
+                    );
                     ctrl.push_host_token_rows_ui(ui, &list);
                 });
             }
@@ -2066,7 +2778,14 @@ impl Controller {
 
     pub async fn remove_host_token_async(&self, host: &str) {
         self.save_secrets(|s| s.host_tokens.retain(|x| x.host != host));
-        let list = { self.inner.secrets.lock().unwrap_or_else(|e| e.into_inner()).host_tokens.clone() };
+        let list = {
+            self.inner
+                .secrets
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .host_tokens
+                .clone()
+        };
         self.ui_run(move |ui, ctrl| {
             ctrl.push_host_token_rows_ui(ui, &list);
             ui.set_settings_token_status("已删除该主机 Token".into());
@@ -2139,7 +2858,11 @@ impl Controller {
         match self.inner.auth.start_device_flow(&client_id).await {
             Ok(start) => {
                 let (tx, rx) = watch::channel(false);
-                *self.inner.device_cancel.lock().unwrap_or_else(|e| e.into_inner()) = Some(tx);
+                *self
+                    .inner
+                    .device_cancel
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = Some(tx);
                 let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
 
                 let start_for_ui = start.clone();
@@ -2147,7 +2870,9 @@ impl Controller {
                     ui.set_login_busy(false);
                     ui.set_login_device_code(start_for_ui.user_code.clone().into());
                     ui.set_login_device_uri(start_for_ui.verification_uri.clone().into());
-                    ui.set_login_status_text("请在浏览器打开 GitHub 授权页并输入上方验证码（正在自动轮询…）".into());
+                    ui.set_login_status_text(
+                        "请在浏览器打开 GitHub 授权页并输入上方验证码（正在自动轮询…）".into(),
+                    );
                 });
 
                 let expires = start.expires_in;
@@ -2160,13 +2885,24 @@ impl Controller {
                             break;
                         }
                         c.ui_run(move |ui, _| {
-                            ui.set_login_device_remaining(format!("验证码有效期剩余 {:02}:{:02} · 权限已由 OAuth 应用预设", rem / 60, rem % 60).into());
+                            ui.set_login_device_remaining(
+                                format!(
+                                    "验证码有效期剩余 {:02}:{:02} · 权限已由 OAuth 应用预设",
+                                    rem / 60,
+                                    rem % 60
+                                )
+                                .into(),
+                            );
                         });
                         tokio::time::sleep(Duration::from_secs(1)).await;
                     }
                 });
 
-                let res = self.inner.auth.poll_device_flow_until_done(&client_id, &start, rx).await;
+                let res = self
+                    .inner
+                    .auth
+                    .poll_device_flow_until_done(&client_id, &start, rx)
+                    .await;
                 done.store(true, std::sync::atomic::Ordering::Relaxed);
 
                 match res {
@@ -2175,7 +2911,9 @@ impl Controller {
                     }
                     Err(e) => {
                         let msg = match e {
-                            DomainError::AuthorizationExpired => "验证码已过期，请重新获取设备验证码",
+                            DomainError::AuthorizationExpired => {
+                                "验证码已过期，请重新获取设备验证码"
+                            }
                             DomainError::AccessDenied => "授权被取消（Access denied）",
                             DomainError::Cancelled => "已取消设备码登录",
                             _ => "设备码登录超时或网络异常，可改用「Token（权限已选好）」登录",
@@ -2190,14 +2928,26 @@ impl Controller {
             Err(e) => {
                 self.ui_run(move |ui, _| {
                     ui.set_login_busy(false);
-                    ui.set_login_status_text(format!("无法连接 GitHub 设备授权服务（{}），请使用 Token 登录方式", e.kind_key()).into());
+                    ui.set_login_status_text(
+                        format!(
+                            "无法连接 GitHub 设备授权服务（{}），请使用 Token 登录方式",
+                            e.kind_key()
+                        )
+                        .into(),
+                    );
                 });
             }
         }
     }
 
     pub fn cancel_device_flow(&self) {
-        if let Some(tx) = self.inner.device_cancel.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        if let Some(tx) = self
+            .inner
+            .device_cancel
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+        {
             let _ = tx.send_replace(true);
         }
     }
@@ -2212,7 +2962,13 @@ impl Controller {
             Err(e) => {
                 self.ui_run(move |ui, _| {
                     ui.set_login_busy(false);
-                    ui.set_login_status_text(format!("授权兑换失败（{}）：请确认回调链接完整，或直接复制 Token 粘贴到第一页", e.kind_key()).into());
+                    ui.set_login_status_text(
+                        format!(
+                            "授权兑换失败（{}）：请确认回调链接完整，或直接复制 Token 粘贴到第一页",
+                            e.kind_key()
+                        )
+                        .into(),
+                    );
                 });
             }
         }
@@ -2234,15 +2990,41 @@ impl Controller {
                 }
             }
             let nonce = st.review_fresh_nonce.as_ref().map(|(n, _)| n.clone());
-            let prev = if append { st.reviews_raw.clone() } else { Vec::new() };
+            let prev = if append {
+                st.reviews_raw.clone()
+            } else {
+                Vec::new()
+            };
             (st.review_sort.clone(), st.review_rating_filter, nonce, prev)
         };
 
-        let sort_param = if sort.starts_with('5') || sort.starts_with('4') || sort.starts_with('3') { "top" } else { &sort };
+        let sort_param = if sort.starts_with('5') || sort.starts_with('4') || sort.starts_with('3')
+        {
+            "top"
+        } else {
+            &sort
+        };
 
-        let list_res = self.inner.reviews.list_reviews(&repo.owner, &repo.name, &repo.host, sort_param, rating_filter, page, 20, fresh_nonce.as_deref()).await;
+        let list_res = self
+            .inner
+            .reviews
+            .list_reviews(
+                &repo.owner,
+                &repo.name,
+                &repo.host,
+                sort_param,
+                rating_filter,
+                page,
+                20,
+                fresh_nonce.as_deref(),
+            )
+            .await;
         let my_res = if self.inner.http.github_token().is_some() {
-            self.inner.reviews.my_state(&repo.owner, &repo.name, &repo.host).await.ok()
+            self.inner
+                .reviews
+                .my_state(&repo.owner, &repo.name, &repo.host)
+                .await
+                .ok()
         } else {
             None
         };
@@ -2256,17 +3038,35 @@ impl Controller {
                 let summary_avg = p.summary.average;
                 let summary_count = p.summary.count;
                 let mut hist_fracs = [0f32; 5];
-                let max_bucket = p.summary.histogram.values().copied().max().unwrap_or(1).max(1) as f32;
+                let max_bucket = p
+                    .summary
+                    .histogram
+                    .values()
+                    .copied()
+                    .max()
+                    .unwrap_or(1)
+                    .max(1) as f32;
                 for i in 1..=5 {
-                    let v = p.summary.histogram.get(&i.to_string()).copied().unwrap_or(0) as f32;
+                    let v = p
+                        .summary
+                        .histogram
+                        .get(&i.to_string())
+                        .copied()
+                        .unwrap_or(0) as f32;
                     hist_fracs[i - 1] = v / max_bucket;
                 }
                 let has_more = p.has_more;
-                let summary_text = summary_avg.map(|a| format!("{a:.1}")).unwrap_or_else(|| "-".into());
-                let stars = summary_avg.map(|a| {
-                    let full = a.round() as i32;
-                    (1..=5).map(|i| if i <= full { '★' } else { '☆' }).collect::<String>()
-                }).unwrap_or_default();
+                let summary_text = summary_avg
+                    .map(|a| format!("{a:.1}"))
+                    .unwrap_or_else(|| "-".into());
+                let stars = summary_avg
+                    .map(|a| {
+                        let full = a.round() as i32;
+                        (1..=5)
+                            .map(|i| if i <= full { '★' } else { '☆' })
+                            .collect::<String>()
+                    })
+                    .unwrap_or_default();
 
                 let mut combined = prev_reviews;
                 combined.extend(p.reviews.clone());
@@ -2292,7 +3092,11 @@ impl Controller {
                         ui.set_detail_hist_3(hist_fracs[2]);
                         ui.set_detail_hist_2(hist_fracs[1]);
                         ui.set_detail_hist_1(hist_fracs[0]);
-                        ui.set_detail_review_status(if summary_count == 0 { "暂无评价，来抢沙发写第一条吧！".into() } else { "".into() });
+                        ui.set_detail_review_status(if summary_count == 0 {
+                            "暂无评价，来抢沙发写第一条吧！".into()
+                        } else {
+                            "".into()
+                        });
                         st.push_reviews_models(ui, &ctrl.inner.avatars);
                     }
                     ui.set_detail_reviews_loading(false);
@@ -2330,7 +3134,11 @@ impl Controller {
             "write" => {
                 if self.inner.http.github_token().is_none() {
                     self.open_login_dialog();
-                    self.ui_run(|ui, _| ui.set_login_status_text("发表评论需要先登录 GitHub（账号需满 30 天）".into()));
+                    self.ui_run(|ui, _| {
+                        ui.set_login_status_text(
+                            "发表评论需要先登录 GitHub（账号需满 30 天）".into(),
+                        )
+                    });
                     return;
                 }
                 self.ui_run(|ui, ctrl| {
@@ -2338,9 +3146,23 @@ impl Controller {
                         let st = ctrl.state_guard();
                         let my_rv = st.my_review_state.as_ref().and_then(|m| m.review.clone());
                         ui.set_review_rating(my_rv.as_ref().map(|r| r.rating as i32).unwrap_or(5));
-                        ui.set_review_body(my_rv.as_ref().and_then(|r| r.text.clone()).unwrap_or_default().into());
+                        ui.set_review_body(
+                            my_rv
+                                .as_ref()
+                                .and_then(|r| r.text.clone())
+                                .unwrap_or_default()
+                                .into(),
+                        );
                         ui.set_review_is_edit(my_rv.is_some());
-                        st.installed.iter().find(|a| st.detail_repo.as_ref().map(|r| repo_key(&a.host, &a.owner, &a.repo) == repo_key_of(r)).unwrap_or(false)).map(|a| a.installed_version.clone())
+                        st.installed
+                            .iter()
+                            .find(|a| {
+                                st.detail_repo
+                                    .as_ref()
+                                    .map(|r| repo_key(&a.host, &a.owner, &a.repo) == repo_key_of(r))
+                                    .unwrap_or(false)
+                            })
+                            .map(|a| a.installed_version.clone())
                             .or_else(|| st.rec_release_tag.clone())
                             .unwrap_or_default()
                     };
@@ -2370,7 +3192,12 @@ impl Controller {
                 self.bg(|c| async move {
                     let repo = c.state_guard().detail_repo.clone();
                     if let Some(repo) = repo {
-                        if c.inner.reviews.delete_review(&repo.owner, &repo.name, &repo.host).await.is_ok() {
+                        if c.inner
+                            .reviews
+                            .delete_review(&repo.owner, &repo.name, &repo.host)
+                            .await
+                            .is_ok()
+                        {
                             c.toast_pair("已删除我的评价", "Review deleted");
                             c.load_reviews_async(1, false).await;
                         }
@@ -2405,7 +3232,8 @@ impl Controller {
                     st.my_review_state = Some(m);
                 }
             }
-            ctrl.state_guard().push_reviews_models(ui, &ctrl.inner.avatars);
+            ctrl.state_guard()
+                .push_reviews_models(ui, &ctrl.inner.avatars);
         });
         new_vote
     }
@@ -2417,10 +3245,33 @@ impl Controller {
 
         let version = {
             let st = self.state_guard();
-            st.installed.iter().find(|a| repo_key(&a.host, &a.owner, &a.repo) == repo_key_of(&repo)).map(|a| a.installed_version.clone()).or_else(|| st.rec_release_tag.clone()).unwrap_or_default()
+            st.installed
+                .iter()
+                .find(|a| repo_key(&a.host, &a.owner, &a.repo) == repo_key_of(&repo))
+                .map(|a| a.installed_version.clone())
+                .or_else(|| st.rec_release_tag.clone())
+                .unwrap_or_default()
         };
 
-        match self.inner.reviews.put_review(&repo.owner, &repo.name, &repo.host, rating.clamp(1, 5) as u32, Some(&body), if version.is_empty() { None } else { Some(&version) }, Platform::current(), None).await {
+        match self
+            .inner
+            .reviews
+            .put_review(
+                &repo.owner,
+                &repo.name,
+                &repo.host,
+                rating.clamp(1, 5) as u32,
+                Some(&body),
+                if version.is_empty() {
+                    None
+                } else {
+                    Some(&version)
+                },
+                Platform::current(),
+                None,
+            )
+            .await
+        {
             Ok(_) => {
                 self.ui_run(|ui, _| {
                     ui.set_review_busy(false);
@@ -2471,7 +3322,9 @@ impl Controller {
             }
             match c.inner.reviews.report(&rid, &reason_s, None).await {
                 Ok(_) => c.ui_run(|ui, _| ui.set_report_status("已提交举报，感谢反馈".into())),
-                Err(_) => c.ui_run(|ui, _| ui.set_report_status("提交举报失败（不可举报自己的评论）".into())),
+                Err(_) => c.ui_run(|ui, _| {
+                    ui.set_report_status("提交举报失败（不可举报自己的评论）".into())
+                }),
             }
         });
     }
@@ -2490,12 +3343,18 @@ impl Controller {
             .await
             .unwrap_or(false);
             #[cfg(target_os = "android")]
-            let res = { let _ = text; false };
+            let res = {
+                let _ = text;
+                false
+            };
 
             if res {
                 c.toast_pair("已复制到剪贴板", "Copied to clipboard");
             } else {
-                c.toast_pair("当前环境不支持自动复制，请手动选中复制", "Automatic copy unavailable on this platform");
+                c.toast_pair(
+                    "当前环境不支持自动复制，请手动选中复制",
+                    "Automatic copy unavailable on this platform",
+                );
             }
         });
     }
@@ -2557,11 +3416,19 @@ fn patch_avatar_everywhere(ui: &AppWindow, key: &str, img: &Image) {
     }
 }
 
-fn build_checksum_urls(target: &ReleaseAsset, _tag: &str, all_assets: &[ReleaseAsset]) -> Vec<String> {
+fn build_checksum_urls(
+    target: &ReleaseAsset,
+    _tag: &str,
+    all_assets: &[ReleaseAsset],
+) -> Vec<String> {
     let mut urls = vec![format!("{}.sha256", target.browser_download_url)];
     for a in all_assets {
         let n = a.name.to_lowercase();
-        if n == "checksums.txt" || n == "sha256sums.txt" || n == "sha256sums" || n == "checksums.sha256" {
+        if n == "checksums.txt"
+            || n == "sha256sums.txt"
+            || n == "sha256sums"
+            || n == "checksums.sha256"
+        {
             urls.push(a.browser_download_url.clone());
         }
     }
@@ -2570,22 +3437,34 @@ fn build_checksum_urls(target: &ReleaseAsset, _tag: &str, all_assets: &[ReleaseA
 
 pub fn error_localized(e: &DomainError, is_zh: bool) -> String {
     let zh = match e {
-        DomainError::RateLimited { .. } => "GitHub API 触发限流，请稍后重试（登录 GitHub 可提升至 5000 次/小时）",
+        DomainError::RateLimited { .. } => {
+            "GitHub API 触发限流，请稍后重试（登录 GitHub 可提升至 5000 次/小时）"
+        }
         DomainError::Unauthorized => "需要登录或 Token 权限不足",
         DomainError::Forbidden => "访问被拒绝（可能是私有仓库无权限或 IP 限流）",
         DomainError::NotFound => "未找到对应的仓库或资源",
-        DomainError::Timeout | DomainError::Network(_) => "网络连接超时或不可达（可在设置中配置代理或加速镜像）",
+        DomainError::Timeout | DomainError::Network(_) => {
+            "网络连接超时或不可达（可在设置中配置代理或加速镜像）"
+        }
         _ => "操作失败，请稍后重试",
     };
     let en = match e {
-        DomainError::RateLimited { .. } => "GitHub API rate limited — retry later or sign in for 5000/hr limits",
+        DomainError::RateLimited { .. } => {
+            "GitHub API rate limited — retry later or sign in for 5000/hr limits"
+        }
         DomainError::Unauthorized => "Authentication required or token lacks scope",
         DomainError::Forbidden => "Forbidden (private repo permission or IP rate limit)",
         DomainError::NotFound => "Repository or resource not found",
-        DomainError::Timeout | DomainError::Network(_) => "Network timeout — configure proxy or mirror in Tweaks",
+        DomainError::Timeout | DomainError::Network(_) => {
+            "Network timeout — configure proxy or mirror in Tweaks"
+        }
         _ => "Operation failed, please retry",
     };
-    if is_zh { zh.into() } else { en.into() }
+    if is_zh {
+        zh.into()
+    } else {
+        en.into()
+    }
 }
 
 impl Controller {
@@ -2607,6 +3486,7 @@ impl Controller {
             let v = weak.upgrade().map(|ui| f(&ui)).unwrap_or(0);
             let _ = tx.send(v);
         });
-        rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap_or(0)
+        rx.recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap_or(0)
     }
 }

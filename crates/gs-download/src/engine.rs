@@ -5,9 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
-use gs_domain::{
-    DomainError, DomainResult, DownloadState, DownloadTaskInfo,
-};
+use gs_domain::{DomainError, DomainResult, DownloadState, DownloadTaskInfo};
 use gs_forge::{HttpContext, MirrorService};
 use gs_store::Database;
 use reqwest::StatusCode;
@@ -97,7 +95,10 @@ impl ConcurrencyGate {
         self.notify.notify_waiters();
     }
 
-    async fn acquire<'a>(&'a self, control: &mut watch::Receiver<ControlCmd>) -> Result<GatePermit<'a>, ControlCmd> {
+    async fn acquire<'a>(
+        &'a self,
+        control: &mut watch::Receiver<ControlCmd>,
+    ) -> Result<GatePermit<'a>, ControlCmd> {
         loop {
             {
                 let mut g = self.running.lock().unwrap_or_else(|p| p.into_inner());
@@ -175,7 +176,13 @@ impl DownloadManager {
         self.events_tx.subscribe()
     }
 
-    pub async fn update_config(&self, concurrent_downloads: u32, connections_per_download: u32, mirror_id: &str, verify_sha256: bool) {
+    pub async fn update_config(
+        &self,
+        concurrent_downloads: u32,
+        connections_per_download: u32,
+        mirror_id: &str,
+        verify_sha256: bool,
+    ) {
         self.gate.set_limit(concurrent_downloads.max(1));
         let mut cfg = self.config.write().await;
         cfg.concurrent_downloads = concurrent_downloads.max(1);
@@ -237,7 +244,11 @@ impl DownloadManager {
         n
     }
 
-    pub async fn enqueue(self: Arc<Self>, req: NewDownloadRequest, auto_start: bool) -> DomainResult<String> {
+    pub async fn enqueue(
+        self: Arc<Self>,
+        req: NewDownloadRequest,
+        auto_start: bool,
+    ) -> DomainResult<String> {
         let id = uuid::Uuid::new_v4().to_string();
         let dir = match req.dest_dir.filter(|d| !d.trim().is_empty()) {
             Some(d) => PathBuf::from(d),
@@ -252,10 +263,19 @@ impl DownloadManager {
 
         // Avoid clobbering an unrelated existing file from an older different-size download
         let final_path = if file_path.exists() {
-            let existing_size = tokio::fs::metadata(&file_path).await.map(|m| m.len()).unwrap_or(0);
+            let existing_size = tokio::fs::metadata(&file_path)
+                .await
+                .map(|m| m.len())
+                .unwrap_or(0);
             if req.asset_size > 0 && existing_size != req.asset_size {
-                let stem = file_path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "file".into());
-                let ext = file_path.extension().map(|s| format!(".{}", s.to_string_lossy())).unwrap_or_default();
+                let stem = file_path
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().to_string())
+                    .unwrap_or_else(|| "file".into());
+                let ext = file_path
+                    .extension()
+                    .map(|s| format!(".{}", s.to_string_lossy()))
+                    .unwrap_or_default();
                 dir.join(format!("{stem} ({}){ext}", &id[..4]))
             } else {
                 file_path
@@ -277,10 +297,17 @@ impl DownloadManager {
             asset_url: req.asset_url,
             asset_size: req.asset_size,
             downloaded_bytes: 0,
-            status: if auto_start { DownloadState::Queued } else { DownloadState::Paused },
+            status: if auto_start {
+                DownloadState::Queued
+            } else {
+                DownloadState::Paused
+            },
             speed_bps: 0.0,
             file_path: final_path.to_string_lossy().to_string(),
-            expected_sha256: req.expected_sha256.as_deref().and_then(normalize_expected_sha256),
+            expected_sha256: req
+                .expected_sha256
+                .as_deref()
+                .and_then(normalize_expected_sha256),
             install_on_complete: req.install_on_complete,
             silent_install: req.silent_install,
             created_at: now.clone(),
@@ -289,7 +316,11 @@ impl DownloadManager {
             mirror_used: String::new(),
         };
 
-        let (cmd_tx, _cmd_rx) = watch::channel(if auto_start { ControlCmd::Resume } else { ControlCmd::Pause });
+        let (cmd_tx, _cmd_rx) = watch::channel(if auto_start {
+            ControlCmd::Resume
+        } else {
+            ControlCmd::Pause
+        });
         let handle = Arc::new(TaskHandle {
             info: Mutex::new(info.clone()),
             cmd_tx,
@@ -434,7 +465,12 @@ impl DownloadManager {
         });
     }
 
-    async fn run_task(&self, id: &str, handle: Arc<TaskHandle>, mut cmd_rx: watch::Receiver<ControlCmd>) {
+    async fn run_task(
+        &self,
+        id: &str,
+        handle: Arc<TaskHandle>,
+        mut cmd_rx: watch::Receiver<ControlCmd>,
+    ) {
         // Mark Running after passing concurrency gate
         let permit = self.gate.acquire(&mut cmd_rx).await;
         let _permit = match permit {
@@ -499,12 +535,21 @@ impl DownloadManager {
     ) -> Result<PathBuf, WorkerStop> {
         let (asset_url, expected_name, asset_size, mut expected_sha) = {
             let info = handle.info.lock().await;
-            (info.asset_url.clone(), info.asset_name.clone(), info.asset_size, info.expected_sha256.clone())
+            (
+                info.asset_url.clone(),
+                info.asset_name.clone(),
+                info.asset_size,
+                info.expected_sha256.clone(),
+            )
         };
         let cfg = self.config.read().await.clone();
 
-        let candidates = self.mirrors.candidate_urls(&asset_url, &cfg.mirror_id).await;
-        let client = HttpContext::build_download_client(&self.http.proxy.read().unwrap()).map_err(WorkerStop::Error)?;
+        let candidates = self
+            .mirrors
+            .candidate_urls(&asset_url, &cfg.mirror_id)
+            .await;
+        let client = HttpContext::build_download_client(&self.http.proxy.read().unwrap())
+            .map_err(WorkerStop::Error)?;
 
         // Probe candidates until one answers
         let mut probed: Option<ProbeResult> = None;
@@ -528,7 +573,13 @@ impl DownloadManager {
             }
         }
         let Some(probe) = probed else {
-            return Err(WorkerStop::Error(if matches!(last_err, DomainError::Cancelled) { DomainError::Cancelled } else { DomainError::MirrorUnavailable }));
+            return Err(WorkerStop::Error(
+                if matches!(last_err, DomainError::Cancelled) {
+                    DomainError::Cancelled
+                } else {
+                    DomainError::MirrorUnavailable
+                },
+            ));
         };
 
         {
@@ -544,16 +595,28 @@ impl DownloadManager {
         let part_path = part_file_path(&final_path);
         let manifest_path = manifest_file_path(&final_path);
         if let Some(parent) = final_path.parent() {
-            tokio::fs::create_dir_all(parent).await.map_err(|e| WorkerStop::Error(DomainError::Storage(e.to_string())))?;
+            tokio::fs::create_dir_all(parent)
+                .await
+                .map_err(|e| WorkerStop::Error(DomainError::Storage(e.to_string())))?;
         }
 
-        let total_size = if probe.total_size > 0 { probe.total_size } else { asset_size };
+        let total_size = if probe.total_size > 0 {
+            probe.total_size
+        } else {
+            asset_size
+        };
         let use_ranges = probe.ranges_supported && total_size > 0;
 
         // Build or restore manifest
         let mut manifest = if use_ranges {
             if let Some(existing) = PartsManifest::load(&manifest_path) {
-                if existing.total_size == total_size && tokio::fs::metadata(&part_path).await.map(|m| m.len()).unwrap_or(0) >= total_size {
+                if existing.total_size == total_size
+                    && tokio::fs::metadata(&part_path)
+                        .await
+                        .map(|m| m.len())
+                        .unwrap_or(0)
+                        >= total_size
+                {
                     existing
                 } else {
                     PartsManifest::from_size(total_size, cfg.connections_per_download)
@@ -562,12 +625,19 @@ impl DownloadManager {
                 PartsManifest::from_size(total_size, cfg.connections_per_download)
             }
         } else {
-            let existing_bytes = tokio::fs::metadata(&part_path).await.map(|m| m.len()).unwrap_or(0);
+            let existing_bytes = tokio::fs::metadata(&part_path)
+                .await
+                .map(|m| m.len())
+                .unwrap_or(0);
             let mut m = PartsManifest::from_size(total_size, 1);
             m.chunks = vec![ChunkRange {
                 start: 0,
                 end: total_size.saturating_sub(1).max(0),
-                downloaded: if total_size > 0 { existing_bytes.min(total_size) } else { existing_bytes },
+                downloaded: if total_size > 0 {
+                    existing_bytes.min(total_size)
+                } else {
+                    existing_bytes
+                },
             }];
             m
         };
@@ -577,7 +647,12 @@ impl DownloadManager {
 
         // Preallocate partial file
         if use_ranges {
-            match std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(&part_path) {
+            match std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(false)
+                .open(&part_path)
+            {
                 Ok(f) => {
                     let cur_len = f.metadata().map(|m| m.len()).unwrap_or(0);
                     if cur_len < total_size {
@@ -592,11 +667,19 @@ impl DownloadManager {
         let already_done = manifest.chunks.iter().all(|c| c.is_done()) && total_size > 0;
         if !already_done {
             let downloaded_atomics: Arc<Vec<AtomicU64>> = Arc::new(
-                manifest.chunks.iter().map(|c| AtomicU64::new(c.downloaded)).collect(),
+                manifest
+                    .chunks
+                    .iter()
+                    .map(|c| AtomicU64::new(c.downloaded))
+                    .collect(),
             );
             let total_progress = Arc::new(AtomicU64::new(manifest.downloaded_total()));
             let pause_flag = Arc::new(std::sync::atomic::AtomicU8::new(0)); // 0 run, 1 pause, 2 cancel
-            let chunk_indices: Arc<Vec<AtomicU64>> = Arc::new((0..manifest.chunks.len()).map(|_| AtomicU64::new(0)).collect());
+            let chunk_indices: Arc<Vec<AtomicU64>> = Arc::new(
+                (0..manifest.chunks.len())
+                    .map(|_| AtomicU64::new(0))
+                    .collect(),
+            );
 
             let mut join_set = tokio::task::JoinSet::new();
             for (idx, chunk) in manifest.chunks.iter().cloned().enumerate() {
@@ -633,7 +716,12 @@ impl DownloadManager {
             // Progress ticker + DB persistence + pause/cancel propagation to workers
             let mut ticker = tokio::time::interval(Duration::from_millis(600));
             ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-            let mut last_bytes = handle.info.lock().await.downloaded_bytes.max(manifest.downloaded_total());
+            let mut last_bytes = handle
+                .info
+                .lock()
+                .await
+                .downloaded_bytes
+                .max(manifest.downloaded_total());
             let mut last_time = Instant::now();
             let mut last_manifest_save = Instant::now();
             let mut last_db_save = Instant::now();
@@ -752,7 +840,11 @@ impl DownloadManager {
 
         // Flush file writes before hashing/moving
         {
-            if let Ok(f) = tokio::fs::OpenOptions::new().write(true).open(&part_path).await {
+            if let Ok(f) = tokio::fs::OpenOptions::new()
+                .write(true)
+                .open(&part_path)
+                .await
+            {
                 let _ = f.sync_all().await;
             }
         }
@@ -775,7 +867,10 @@ impl DownloadManager {
                 .and_then(|s| serde_json::from_str(&s).ok())
                 .unwrap_or_default();
             for cu in checksum_urls {
-                if let Some(hash) = fetch_checksum_for(&client, &self.mirrors, &cu, &cfg.mirror_id, &expected_name).await {
+                if let Some(hash) =
+                    fetch_checksum_for(&client, &self.mirrors, &cu, &cfg.mirror_id, &expected_name)
+                        .await
+                {
                     expected_sha = Some(hash);
                     break;
                 }
@@ -802,12 +897,17 @@ impl DownloadManager {
         }
         if let Err(e) = tokio::fs::rename(&part_path, &final_path).await {
             // Cross-device or rename fallback
-            tokio::fs::copy(&part_path, &final_path).await.map_err(|ce| WorkerStop::Error(DomainError::Storage(ce.to_string())))?;
+            tokio::fs::copy(&part_path, &final_path)
+                .await
+                .map_err(|ce| WorkerStop::Error(DomainError::Storage(ce.to_string())))?;
             let _ = tokio::fs::remove_file(&part_path).await;
             let _ = e;
         }
         PartsManifest::remove(&manifest_path);
-        let _ = self.db.set_kv(&format!("checksum_urls_{task_id}"), "[]").await;
+        let _ = self
+            .db
+            .set_kv(&format!("checksum_urls_{task_id}"), "[]")
+            .await;
 
         Ok(final_path)
     }
@@ -852,17 +952,35 @@ async fn probe_url(
         _ = cmd_rx.changed() => return Err(DomainError::Cancelled),
     };
     let resp = res.map_err(|e| {
-        if e.is_timeout() { DomainError::Timeout } else { DomainError::Network(e.to_string()) }
+        if e.is_timeout() {
+            DomainError::Timeout
+        } else {
+            DomainError::Network(e.to_string())
+        }
     })?;
     let status = resp.status();
     if !status.is_success() {
-        return Err(DomainError::Api { code: format!("http_{}", status.as_u16()), message: None });
+        return Err(DomainError::Api {
+            code: format!("http_{}", status.as_u16()),
+            message: None,
+        });
     }
     let resolved_url = resp.url().to_string();
     let ranges_supported = status == StatusCode::PARTIAL_CONTENT
-        || resp.headers().get("accept-ranges").and_then(|v| v.to_str().ok()).map(|s| s.contains("bytes")).unwrap_or(false);
+        || resp
+            .headers()
+            .get("accept-ranges")
+            .and_then(|v| v.to_str().ok())
+            .map(|s| s.contains("bytes"))
+            .unwrap_or(false);
     let total_size = parse_content_range_total(resp.headers())
-        .or_else(|| if status == StatusCode::OK { resp.content_length() } else { None })
+        .or_else(|| {
+            if status == StatusCode::OK {
+                resp.content_length()
+            } else {
+                None
+            }
+        })
         .unwrap_or(0);
     drop(resp);
     Ok(ProbeResult {
@@ -936,7 +1054,9 @@ async fn worker_download_chunk(
 
         let cur_dl = downloaded_atomics[idx].load(Ordering::Relaxed);
         let mut write_offset = chunk.start + cur_dl;
-        if (use_ranges && write_offset > chunk.end) || (!use_ranges && total_size > 0 && cur_dl >= total_size) {
+        if (use_ranges && write_offset > chunk.end)
+            || (!use_ranges && total_size > 0 && cur_dl >= total_size)
+        {
             return Ok(());
         }
 
@@ -950,7 +1070,13 @@ async fn worker_download_chunk(
             req = req.header("Range", format!("bytes={write_offset}-"));
         }
 
-        let mut file = match tokio::fs::OpenOptions::new().write(true).create(true).truncate(false).open(&part_path).await {
+        let mut file = match tokio::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&part_path)
+            .await
+        {
             Ok(f) => f,
             Err(e) => return Err(WorkerStop::Error(DomainError::Storage(e.to_string()))),
         };
@@ -968,9 +1094,18 @@ async fn worker_download_chunk(
             Err(e) => {
                 retries += 1;
                 if retries > 6 {
-                    return Err(WorkerStop::Error(if e.is_timeout() { DomainError::Timeout } else { DomainError::Network(e.to_string()) }));
+                    return Err(WorkerStop::Error(if e.is_timeout() {
+                        DomainError::Timeout
+                    } else {
+                        DomainError::Network(e.to_string())
+                    }));
                 }
-                sleep_with_control(Duration::from_millis(600 * retries as u64), &mut cmd_rx, &pause_flag).await?;
+                sleep_with_control(
+                    Duration::from_millis(600 * retries as u64),
+                    &mut cmd_rx,
+                    &pause_flag,
+                )
+                .await?;
                 continue;
             }
         };
@@ -988,9 +1123,17 @@ async fn worker_download_chunk(
         if !status.is_success() {
             retries += 1;
             if retries > 6 {
-                return Err(WorkerStop::Error(DomainError::Api { code: format!("http_{}", status.as_u16()), message: None }));
+                return Err(WorkerStop::Error(DomainError::Api {
+                    code: format!("http_{}", status.as_u16()),
+                    message: None,
+                }));
             }
-            sleep_with_control(Duration::from_millis(700 * retries as u64), &mut cmd_rx, &pause_flag).await?;
+            sleep_with_control(
+                Duration::from_millis(700 * retries as u64),
+                &mut cmd_rx,
+                &pause_flag,
+            )
+            .await?;
             continue;
         }
 
@@ -1005,8 +1148,14 @@ async fn worker_download_chunk(
             downloaded_atomics[idx].store(0, Ordering::Relaxed);
             write_offset = chunk.start;
         }
-        if file.seek(std::io::SeekFrom::Start(write_offset)).await.is_err() {
-            return Err(WorkerStop::Error(DomainError::Storage("seek failed".into())));
+        if file
+            .seek(std::io::SeekFrom::Start(write_offset))
+            .await
+            .is_err()
+        {
+            return Err(WorkerStop::Error(DomainError::Storage(
+                "seek failed".into(),
+            )));
         }
 
         let mut stream = resp.bytes_stream();
@@ -1017,7 +1166,11 @@ async fn worker_download_chunk(
                 let cmd_now = *cmd_rx.borrow();
                 let is_pause = flag_now == 1 || cmd_now == ControlCmd::Pause;
                 drop(stream);
-                return Err(if is_pause { WorkerStop::Pause } else { WorkerStop::Cancel });
+                return Err(if is_pause {
+                    WorkerStop::Pause
+                } else {
+                    WorkerStop::Cancel
+                });
             }
 
             let next = tokio::select! {
@@ -1034,7 +1187,9 @@ async fn worker_download_chunk(
                         continue;
                     }
                     if file.write_all(&bytes).await.is_err() {
-                        return Err(WorkerStop::Error(DomainError::Storage("write failed".into())));
+                        return Err(WorkerStop::Error(DomainError::Storage(
+                            "write failed".into(),
+                        )));
                     }
                     write_offset += bytes.len() as u64;
                     downloaded_atomics[idx].fetch_add(bytes.len() as u64, Ordering::Relaxed);
@@ -1072,9 +1227,16 @@ async fn worker_download_chunk(
 
         retries += 1;
         if retries > 8 {
-            return Err(WorkerStop::Error(DomainError::Network(format!("chunk {idx} failed repeatedly"))));
+            return Err(WorkerStop::Error(DomainError::Network(format!(
+                "chunk {idx} failed repeatedly"
+            ))));
         }
-        sleep_with_control(Duration::from_millis(500 * retries as u64), &mut cmd_rx, &pause_flag).await?;
+        sleep_with_control(
+            Duration::from_millis(500 * retries as u64),
+            &mut cmd_rx,
+            &pause_flag,
+        )
+        .await?;
     }
 }
 
@@ -1139,7 +1301,9 @@ mod tests {
         // Minimal in-process HTTP server supporting Range requests
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        let payload: Vec<u8> = (0..(3 * 1024 * 1024 + 12345)).map(|i| (i % 251) as u8).collect();
+        let payload: Vec<u8> = (0..(3 * 1024 * 1024 + 12345))
+            .map(|i| (i % 251) as u8)
+            .collect();
         let expected_sha = {
             use sha2::{Digest, Sha256};
             hex::encode(Sha256::digest(&payload))
@@ -1148,17 +1312,25 @@ mod tests {
         let srv_payload = Arc::new(payload.clone());
         tokio::spawn(async move {
             loop {
-                let Ok((mut stream, _)) = listener.accept().await else { break };
+                let Ok((mut stream, _)) = listener.accept().await else {
+                    break;
+                };
                 let body_data = srv_payload.clone();
                 tokio::spawn(async move {
                     use tokio::io::{AsyncReadExt, AsyncWriteExt};
                     let mut buf = vec![0u8; 4096];
                     let mut head = Vec::new();
                     loop {
-                        let Ok(n) = stream.read(&mut buf).await else { return };
-                        if n == 0 { return; }
+                        let Ok(n) = stream.read(&mut buf).await else {
+                            return;
+                        };
+                        if n == 0 {
+                            return;
+                        }
                         head.extend_from_slice(&buf[..n]);
-                        if head.windows(4).any(|w| w == b"\r\n\r\n") { break; }
+                        if head.windows(4).any(|w| w == b"\r\n\r\n") {
+                            break;
+                        }
                     }
                     let req_text = String::from_utf8_lossy(&head);
                     let mut range: Option<(u64, u64)> = None;
@@ -1167,8 +1339,14 @@ mod tests {
                         if l.starts_with("range:") {
                             if let Some(v) = l.split_once("bytes=") {
                                 let parts: Vec<&str> = v.1.split('-').collect();
-                                let s = parts.first().and_then(|s| s.trim().parse::<u64>().ok()).unwrap_or(0);
-                                let e = parts.get(1).and_then(|s| s.trim().parse::<u64>().ok()).unwrap_or(body_data.len() as u64 - 1);
+                                let s = parts
+                                    .first()
+                                    .and_then(|s| s.trim().parse::<u64>().ok())
+                                    .unwrap_or(0);
+                                let e = parts
+                                    .get(1)
+                                    .and_then(|s| s.trim().parse::<u64>().ok())
+                                    .unwrap_or(body_data.len() as u64 - 1);
                                 range = Some((s, e.min(body_data.len() as u64 - 1)));
                             }
                         }
@@ -1200,7 +1378,15 @@ mod tests {
         let db = Database::open(tmp_dir.join("test.db")).unwrap();
         let http = HttpContext::new(ProxyConfig::default(), None, vec![], false);
         let mirrors = Arc::new(MirrorService::new(http.clone()));
-        let manager = Arc::new(DownloadManager::new(http, mirrors, db, 2, 4, "direct".into(), true));
+        let manager = Arc::new(DownloadManager::new(
+            http,
+            mirrors,
+            db,
+            2,
+            4,
+            "direct".into(),
+            true,
+        ));
 
         let req = NewDownloadRequest {
             repo_id: 1,
@@ -1228,7 +1414,12 @@ mod tests {
                 assert_eq!(t.downloaded_bytes as usize, expected_payload_len() as usize);
                 break;
             }
-            assert_ne!(t.status, DownloadState::Failed, "download failed: {:?}", t.error);
+            assert_ne!(
+                t.status,
+                DownloadState::Failed,
+                "download failed: {:?}",
+                t.error
+            );
             assert!(start.elapsed().as_secs() < 30, "timed out");
             tokio::time::sleep(Duration::from_millis(100)).await;
         }

@@ -4,14 +4,53 @@ use std::sync::OnceLock;
 use regex::Regex;
 
 const BUILD_VARIANT_LITERALS: &[&str] = &[
-    "f", "m", "l", "r", "d", "x", "full", "mini", "minified", "lite", "release", "debug", "extended",
-    "stable", "final", "prod", "production", "gms", "fdroid", "github", "store", "armv7", "armv8",
-    "arm64", "armeabi", "x86", "x64", "x86_64", "universal", "android", "ios",
+    "f",
+    "m",
+    "l",
+    "r",
+    "d",
+    "x",
+    "full",
+    "mini",
+    "minified",
+    "lite",
+    "release",
+    "debug",
+    "extended",
+    "stable",
+    "final",
+    "prod",
+    "production",
+    "gms",
+    "fdroid",
+    "github",
+    "store",
+    "armv7",
+    "armv8",
+    "arm64",
+    "armeabi",
+    "x86",
+    "x64",
+    "x86_64",
+    "universal",
+    "android",
+    "ios",
 ];
 
 const KNOWN_PRE_RELEASE_PREFIXES: &[&str] = &[
-    "alpha", "beta", "rc", "preview", "prerelease", "snapshot", "canary", "nightly", "rolling",
-    "milestone", "ea", "dev", "pre",
+    "alpha",
+    "beta",
+    "rc",
+    "preview",
+    "prerelease",
+    "snapshot",
+    "canary",
+    "nightly",
+    "rolling",
+    "milestone",
+    "ea",
+    "dev",
+    "pre",
 ];
 
 fn dotted_digit_re() -> &'static Regex {
@@ -80,7 +119,11 @@ fn parse_semantic_version(version: &str) -> Option<SemanticVersion> {
     }
     let (number_part, pre) = match version.find('-') {
         Some(i) => {
-            let tail = if i < version.len() - 1 { Some(version[i + 1..].to_string()) } else { None };
+            let tail = if i < version.len() - 1 {
+                Some(version[i + 1..].to_string())
+            } else {
+                None
+            };
             (&version[..i], tail)
         }
         None => (version, None),
@@ -108,7 +151,10 @@ fn strip_full_prefix(version: &str) -> String {
         Some(m) => &trimmed[m.end()..],
         None => trimmed,
     };
-    let s = without_word.strip_prefix('v').or_else(|| without_word.strip_prefix('V')).unwrap_or(without_word);
+    let s = without_word
+        .strip_prefix('v')
+        .or_else(|| without_word.strip_prefix('V'))
+        .unwrap_or(without_word);
     s.trim().to_string()
 }
 
@@ -121,7 +167,11 @@ fn normalize_calver_hyphen(s: &str) -> String {
     let day: u32 = caps[3].parse().unwrap_or(1);
     let tail = caps.get(4).map(|m| m.as_str()).unwrap_or("");
     let core = format!("{year}.{month:02}.{day:02}");
-    if tail.is_empty() { core } else { format!("{core}-{tail}") }
+    if tail.is_empty() {
+        core
+    } else {
+        format!("{core}-{tail}")
+    }
 }
 
 fn insert_hyphen_before_known_marker(s: &str) -> String {
@@ -130,7 +180,10 @@ fn insert_hyphen_before_known_marker(s: &str) -> String {
     };
     let letter_start = m.start() + 1;
     let tail = s[letter_start..].to_lowercase();
-    let is_known = KNOWN_PRE_RELEASE_PREFIXES.iter().any(|p| tail.starts_with(p)) || m_digit_re().is_match(&tail);
+    let is_known = KNOWN_PRE_RELEASE_PREFIXES
+        .iter()
+        .any(|p| tail.starts_with(p))
+        || m_digit_re().is_match(&tail);
     if !is_known {
         return s.to_string();
     }
@@ -142,7 +195,10 @@ fn is_build_variant_marker(pre: &str) -> bool {
         return false;
     }
     let token = pre.to_lowercase();
-    if KNOWN_PRE_RELEASE_PREFIXES.iter().any(|p| token.starts_with(p)) {
+    if KNOWN_PRE_RELEASE_PREFIXES
+        .iter()
+        .any(|p| token.starts_with(p))
+    {
         return false;
     }
     if m_digit_re().is_match(&token) {
@@ -156,9 +212,12 @@ fn strip_build_variant_suffix(version: &str) -> String {
         return version.to_string();
     };
     match &parsed.pre_release {
-        Some(pre) if is_build_variant_marker(pre) => {
-            parsed.numbers.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(".")
-        }
+        Some(pre) if is_build_variant_marker(pre) => parsed
+            .numbers
+            .iter()
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>()
+            .join("."),
         _ => version.to_string(),
     }
 }
@@ -168,12 +227,18 @@ fn has_hex_tail_after_numeric_prefix(version: &str) -> bool {
         return false;
     };
     let tail = &caps[1];
-    tail.chars().filter(|c| matches!(c, 'a'..='f' | 'A'..='F')).count() >= 2
+    tail.chars()
+        .filter(|c| matches!(c, 'a'..='f' | 'A'..='F'))
+        .count()
+        >= 2
 }
 
 fn is_marker_with_opaque_suffix(version: &str) -> bool {
     let lower = version.to_lowercase();
-    let Some(marker) = KNOWN_PRE_RELEASE_PREFIXES.iter().find(|m| lower.starts_with(**m)) else {
+    let Some(marker) = KNOWN_PRE_RELEASE_PREFIXES
+        .iter()
+        .find(|m| lower.starts_with(**m))
+    else {
         return false;
     };
     let rest = &lower[marker.len()..];
@@ -200,7 +265,10 @@ pub fn normalize_version(version: Option<&str>) -> String {
     let calver = normalize_calver_hyphen(without_build);
     let separated = insert_hyphen_before_known_marker(&calver);
     let deflavoured = strip_build_variant_suffix(&separated);
-    if parse_semantic_version(&deflavoured).is_some() || is_marker_with_opaque_suffix(&deflavoured) || has_hex_tail_after_numeric_prefix(&deflavoured) {
+    if parse_semantic_version(&deflavoured).is_some()
+        || is_marker_with_opaque_suffix(&deflavoured)
+        || has_hex_tail_after_numeric_prefix(&deflavoured)
+    {
         return deflavoured;
     }
     match dotted_digit_re().find(&deflavoured) {
@@ -236,8 +304,16 @@ pub fn versions_reconcilable(installed: Option<&str>, latest: Option<&str>) -> b
     let (Some(a), Some(b)) = (parse_semantic_version(&ni), parse_semantic_version(&nl)) else {
         return false;
     };
-    let a_hash = a.pre_release.as_deref().map(is_commit_hash_pre_release).unwrap_or(false);
-    let b_hash = b.pre_release.as_deref().map(is_commit_hash_pre_release).unwrap_or(false);
+    let a_hash = a
+        .pre_release
+        .as_deref()
+        .map(is_commit_hash_pre_release)
+        .unwrap_or(false);
+    let b_hash = b
+        .pre_release
+        .as_deref()
+        .map(is_commit_hash_pre_release)
+        .unwrap_or(false);
     a_hash == b_hash
 }
 
@@ -311,7 +387,11 @@ pub fn is_exact_same_version(a: Option<&str>, b: Option<&str>) -> bool {
             return None;
         }
         let cleaned = strip_full_prefix(v);
-        if cleaned.is_empty() { None } else { Some(cleaned) }
+        if cleaned.is_empty() {
+            None
+        } else {
+            Some(cleaned)
+        }
     };
     match (strip(a), strip(b)) {
         (Some(x), Some(y)) => x == y,
@@ -336,7 +416,10 @@ pub fn detect_scheme(version: Option<&str>) -> Scheme {
     if cleaned.is_empty() {
         return Scheme::Unknown;
     }
-    if calver_hyphen_re().is_match(cleaned) || date_integer_re().is_match(cleaned) || dotted_calver_re().is_match(cleaned) {
+    if calver_hyphen_re().is_match(cleaned)
+        || date_integer_re().is_match(cleaned)
+        || dotted_calver_re().is_match(cleaned)
+    {
         return Scheme::CalVer;
     }
     if parse_semantic_version(&insert_hyphen_before_known_marker(cleaned)).is_some() {
@@ -356,14 +439,22 @@ fn parse_iso(s: Option<&str>) -> Option<chrono::DateTime<chrono::Utc>> {
     chrono::DateTime::parse_from_rfc3339(raw)
         .ok()
         .map(|dt| dt.with_timezone(&chrono::Utc))
-        .or_else(|| chrono::NaiveDateTime::parse_from_str(raw, "%Y-%m-%d %H:%M:%S%#z").ok().map(|n| n.and_utc()))
+        .or_else(|| {
+            chrono::NaiveDateTime::parse_from_str(raw, "%Y-%m-%d %H:%M:%S%#z")
+                .ok()
+                .map(|n| n.and_utc())
+        })
         .or_else(|| {
             chrono::NaiveDateTime::parse_from_str(&raw[..raw.len().min(19)], "%Y-%m-%dT%H:%M:%S")
                 .ok()
                 .map(|n| n.and_utc())
         })
         .or_else(|| {
-            raw.split_whitespace().next().and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()).and_then(|d| d.and_hms_opt(0, 0, 0)).map(|n| n.and_utc())
+            raw.split_whitespace()
+                .next()
+                .and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
+                .and_then(|d| d.and_hms_opt(0, 0, 0))
+                .map(|n| n.and_utc())
         })
 }
 
@@ -387,8 +478,12 @@ pub fn asset_build_changed(
     if let (Some(md), Some(sd)) = (matched_digest, stored_digest) {
         return md != sd;
     }
-    release_object_changed(matched_release_id, matched_asset_id, stored_release_id, stored_asset_id)
-        || asset_identity_changed(matched_digest, matched_size, stored_digest, stored_size)
+    release_object_changed(
+        matched_release_id,
+        matched_asset_id,
+        stored_release_id,
+        stored_asset_id,
+    ) || asset_identity_changed(matched_digest, matched_size, stored_digest, stored_size)
 }
 
 pub fn release_object_changed(
@@ -442,7 +537,12 @@ pub fn should_report_timestamp_update(
     previous_asset_id: Option<i64>,
     installed_tag: Option<&str>,
 ) -> bool {
-    if previous_latest_published_at.map(str::trim).unwrap_or("").is_empty() && matched_published_at.is_some() {
+    if previous_latest_published_at
+        .map(str::trim)
+        .unwrap_or("")
+        .is_empty()
+        && matched_published_at.is_some()
+    {
         return !is_exact_same_version(matched_tag, installed_tag);
     }
     let newer_by_timestamp = published_at_after(matched_published_at, previous_latest_published_at);
@@ -458,7 +558,8 @@ pub fn should_report_timestamp_update(
     );
     newer_by_timestamp
         || newer_by_build
-        || (previous_was_update_available && is_exact_same_version(matched_tag, previous_latest_tag))
+        || (previous_was_update_available
+            && is_exact_same_version(matched_tag, previous_latest_tag))
 }
 
 #[cfg(test)]
@@ -484,9 +585,15 @@ mod tests {
         assert_eq!(detect_scheme(Some("2026.11.24")), Scheme::CalVer);
         assert_eq!(detect_scheme(Some("1.2.3")), Scheme::SemVer);
         assert!(versions_reconcilable(Some("1.0.0"), Some("1.1.0")));
-        assert!(!versions_reconcilable(Some("2.0.9.1"), Some("2.0.9-1c19925b5")));
+        assert!(!versions_reconcilable(
+            Some("2.0.9.1"),
+            Some("2.0.9-1c19925b5")
+        ));
         assert!(is_pre_release_tag(Some("v2.0.0-beta.1")));
         assert!(!is_pre_release_tag(Some("v2.0.0")));
-        assert_eq!(compare_versions(Some("1.2"), Some("1.2.0")), Ordering::Equal);
+        assert_eq!(
+            compare_versions(Some("1.2"), Some("1.2.0")),
+            Ordering::Equal
+        );
     }
 }

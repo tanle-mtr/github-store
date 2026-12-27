@@ -2,9 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
-use gs_domain::{
-    DomainError, DomainResult, DownloadTaskInfo, InstalledApp, RepoSummary, Tweaks,
-};
+use gs_domain::{DomainError, DomainResult, DownloadTaskInfo, InstalledApp, RepoSummary, Tweaks};
 use rusqlite::{params, Connection, OptionalExtension};
 use tokio::task;
 
@@ -149,11 +147,17 @@ impl Database {
     pub async fn get_tweaks(&self) -> DomainResult<Tweaks> {
         let json: Option<String> = self
             .exec(|c| {
-                c.query_row("SELECT value FROM kv_settings WHERE key='tweaks'", [], |r| r.get::<_, String>(0))
-                    .optional()
+                c.query_row(
+                    "SELECT value FROM kv_settings WHERE key='tweaks'",
+                    [],
+                    |r| r.get::<_, String>(0),
+                )
+                .optional()
             })
             .await?;
-        Ok(json.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
+        Ok(json
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default())
     }
 
     pub async fn save_tweaks(&self, tweaks: &Tweaks) -> DomainResult<()> {
@@ -171,15 +175,23 @@ impl Database {
     pub async fn get_kv(&self, key: &str) -> DomainResult<Option<String>> {
         let key = key.to_string();
         self.exec(move |c| {
-            c.query_row("SELECT value FROM kv_settings WHERE key=?1", params![key], |r| r.get::<_, String>(0))
-                .optional()
+            c.query_row(
+                "SELECT value FROM kv_settings WHERE key=?1",
+                params![key],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()
         })
         .await
     }
 
     // ---------- Translation cache ----------
 
-    pub async fn get_cached_translation(&self, cache_key: &str, target_lang: &str) -> DomainResult<Option<String>> {
+    pub async fn get_cached_translation(
+        &self,
+        cache_key: &str,
+        target_lang: &str,
+    ) -> DomainResult<Option<String>> {
         let key = cache_key.to_string();
         let lang = target_lang.to_string();
         self.exec(move |c| {
@@ -193,7 +205,13 @@ impl Database {
         .await
     }
 
-    pub async fn put_cached_translation(&self, cache_key: &str, target_lang: &str, provider: &str, text: &str) -> DomainResult<()> {
+    pub async fn put_cached_translation(
+        &self,
+        cache_key: &str,
+        target_lang: &str,
+        provider: &str,
+        text: &str,
+    ) -> DomainResult<()> {
         let key = cache_key.to_string();
         let lang = target_lang.to_string();
         let provider = provider.to_string();
@@ -276,7 +294,13 @@ impl Database {
     pub async fn is_favourite(&self, repo_key: &str) -> DomainResult<bool> {
         let rk = repo_key.to_string();
         let count: i64 = self
-            .exec(move |c| c.query_row("SELECT COUNT(*) FROM favourites WHERE repo_key=?1", params![rk], |r| r.get(0)))
+            .exec(move |c| {
+                c.query_row(
+                    "SELECT COUNT(*) FROM favourites WHERE repo_key=?1",
+                    params![rk],
+                    |r| r.get(0),
+                )
+            })
             .await?;
         Ok(count > 0)
     }
@@ -294,7 +318,10 @@ impl Database {
         .await
     }
 
-    pub async fn list_favourites(&self, collection_id: Option<&str>) -> DomainResult<Vec<RepoSummary>> {
+    pub async fn list_favourites(
+        &self,
+        collection_id: Option<&str>,
+    ) -> DomainResult<Vec<RepoSummary>> {
         let cid = collection_id.map(|s| s.to_string());
         self.exec(move |c| {
             let mut out = Vec::new();
@@ -326,7 +353,8 @@ impl Database {
 
     pub async fn list_collections(&self) -> DomainResult<Vec<Collection>> {
         self.exec(|c| {
-            let mut stmt = c.prepare("SELECT id, name, created_at FROM collections ORDER BY created_at ASC")?;
+            let mut stmt =
+                c.prepare("SELECT id, name, created_at FROM collections ORDER BY created_at ASC")?;
             let rows = stmt.query_map([], |r| {
                 Ok(Collection {
                     id: r.get(0)?,
@@ -393,7 +421,9 @@ impl Database {
 
     pub async fn list_recent(&self, limit: u32) -> DomainResult<Vec<RepoSummary>> {
         self.exec(move |c| {
-            let mut stmt = c.prepare("SELECT repo_json FROM recently_viewed ORDER BY viewed_at DESC LIMIT ?1")?;
+            let mut stmt = c.prepare(
+                "SELECT repo_json FROM recently_viewed ORDER BY viewed_at DESC LIMIT ?1",
+            )?;
             let rows = stmt.query_map(params![limit], |r| r.get::<_, String>(0))?;
             let mut out = Vec::new();
             for r in rows {
@@ -438,7 +468,8 @@ impl Database {
 
     pub async fn list_search_history(&self) -> DomainResult<Vec<String>> {
         self.exec(|c| {
-            let mut stmt = c.prepare("SELECT query FROM search_history ORDER BY created_at DESC LIMIT 30")?;
+            let mut stmt =
+                c.prepare("SELECT query FROM search_history ORDER BY created_at DESC LIMIT 30")?;
             let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
             let mut out = Vec::new();
             for r in rows {
@@ -478,7 +509,8 @@ impl Database {
 
     pub async fn list_installed_apps(&self) -> DomainResult<Vec<InstalledApp>> {
         self.exec(|c| {
-            let mut stmt = c.prepare("SELECT app_json FROM installed_apps ORDER BY installed_at DESC")?;
+            let mut stmt =
+                c.prepare("SELECT app_json FROM installed_apps ORDER BY installed_at DESC")?;
             let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
             let mut out = Vec::new();
             for r in rows {
@@ -495,7 +527,11 @@ impl Database {
         let id = id.to_string();
         self.exec(move |c| {
             let json: Option<String> = c
-                .query_row("SELECT app_json FROM installed_apps WHERE id=?1", params![id], |r| r.get::<_, String>(0))
+                .query_row(
+                    "SELECT app_json FROM installed_apps WHERE id=?1",
+                    params![id],
+                    |r| r.get::<_, String>(0),
+                )
                 .optional()?;
             Ok(json.and_then(|s| serde_json::from_str::<InstalledApp>(&s).ok()))
         })
@@ -546,7 +582,9 @@ impl Database {
 
     pub async fn list_download_tasks(&self) -> DomainResult<Vec<DownloadTaskInfo>> {
         self.exec(|c| {
-            let mut stmt = c.prepare("SELECT task_json FROM download_tasks ORDER BY created_at DESC LIMIT 300")?;
+            let mut stmt = c.prepare(
+                "SELECT task_json FROM download_tasks ORDER BY created_at DESC LIMIT 300",
+            )?;
             let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
             let mut out = Vec::new();
             for r in rows {
@@ -610,7 +648,11 @@ impl Database {
         .await
     }
 
-    pub async fn filter_unseen(&self, repos: Vec<RepoSummary>, allow_seen: bool) -> DomainResult<Vec<RepoSummary>> {
+    pub async fn filter_unseen(
+        &self,
+        repos: Vec<RepoSummary>,
+        allow_seen: bool,
+    ) -> DomainResult<Vec<RepoSummary>> {
         if allow_seen {
             return Ok(repos);
         }
@@ -619,7 +661,11 @@ impl Database {
             for repo in repos {
                 let key = repo.key();
                 let seen: Option<i64> = c
-                    .query_row("SELECT 1 FROM seen_repos WHERE repo_key=?1", params![key], |r| r.get(0))
+                    .query_row(
+                        "SELECT 1 FROM seen_repos WHERE repo_key=?1",
+                        params![key],
+                        |r| r.get(0),
+                    )
                     .optional()?;
                 if seen.is_none() {
                     c.execute(
@@ -728,10 +774,18 @@ mod tests {
         assert!(!loaded2.auto_translate_details);
         assert_eq!(loaded2.mymemory_email, "tester@example.com");
 
-        assert_eq!(db.get_cached_translation("ck1", "zh-Hans").await.unwrap(), None);
-        db.put_cached_translation("ck1", "zh-Hans", "Bing test", "你好，开源世界").await.unwrap();
         assert_eq!(
-            db.get_cached_translation("ck1", "zh-Hans").await.unwrap().as_deref(),
+            db.get_cached_translation("ck1", "zh-Hans").await.unwrap(),
+            None
+        );
+        db.put_cached_translation("ck1", "zh-Hans", "Bing test", "你好，开源世界")
+            .await
+            .unwrap();
+        assert_eq!(
+            db.get_cached_translation("ck1", "zh-Hans")
+                .await
+                .unwrap()
+                .as_deref(),
             Some("你好，开源世界")
         );
         assert_eq!(db.get_cached_translation("ck1", "en").await.unwrap(), None);

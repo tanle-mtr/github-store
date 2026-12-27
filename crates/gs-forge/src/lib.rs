@@ -12,6 +12,9 @@ pub use github::GitHubService;
 pub use http::{HttpContext, RateLimitSnapshot};
 pub use mirror::MirrorService;
 pub use reviews::ReviewsService;
-pub use translate::{system_translate_target, content_cache_key, TranslateTarget, TranslationOutcome, TranslationService};
+pub use translate::{
+    content_cache_key, system_translate_target, TranslateTarget, TranslationOutcome,
+    TranslationService,
+};
 
 pub const BACKEND_BASE: &str = "https://api.github-store.org/v1";

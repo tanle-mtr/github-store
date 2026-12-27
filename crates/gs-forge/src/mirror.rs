@@ -32,8 +32,14 @@ impl MirrorService {
             if let Some(arr) = val.get("mirrors").and_then(|m| m.as_array()) {
                 let mut health = self.remote_health.write().await;
                 for m in arr {
-                    let Some(id) = m.get("id").and_then(|x| x.as_str()) else { continue };
-                    let status_ok = m.get("status").and_then(|s| s.as_str()).map(|s| s == "ok").unwrap_or(true);
+                    let Some(id) = m.get("id").and_then(|x| x.as_str()) else {
+                        continue;
+                    };
+                    let status_ok = m
+                        .get("status")
+                        .and_then(|s| s.as_str())
+                        .map(|s| s == "ok")
+                        .unwrap_or(true);
                     let latency = m.get("latency_ms").and_then(|x| x.as_u64());
                     health.insert(id.to_string(), (status_ok, latency));
                 }
@@ -106,7 +112,11 @@ impl MirrorService {
     /// - mirror id "direct" -> only direct
     /// - mirror id "auto" -> fastest probed mirror (if not direct-only), then other community mirrors, direct last
     /// - specific id -> selected mirror first, direct fallback, then other community mirrors
-    pub async fn candidate_urls(&self, url: &str, selected_id: &str) -> Vec<(String, String, bool)> {
+    pub async fn candidate_urls(
+        &self,
+        url: &str,
+        selected_id: &str,
+    ) -> Vec<(String, String, bool)> {
         let mirrors = self.all_mirrors().await;
         let by_id = |id: &str| mirrors.iter().find(|m| m.id == id);
 
@@ -172,7 +182,13 @@ impl MirrorService {
         let probe = mirror_rewriter::apply_template(template, mirror_rewriter::PROBE_URL);
         let Some(url) = probe else { return Ok(None) };
         let start = Instant::now();
-        let res = self.http.client().get(&url).timeout(Duration::from_secs(8)).send().await;
+        let res = self
+            .http
+            .client()
+            .get(&url)
+            .timeout(Duration::from_secs(8))
+            .send()
+            .await;
         match res {
             Ok(resp) if resp.status().is_success() || resp.status().as_u16() == 206 => {
                 Ok(Some(start.elapsed().as_millis() as u64))

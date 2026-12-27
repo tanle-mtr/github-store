@@ -12,7 +12,10 @@ pub async fn sha256_file(path: &Path) -> DomainResult<String> {
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; 256 * 1024];
     loop {
-        let n = file.read(&mut buf).await.map_err(|e| DomainError::Storage(e.to_string()))?;
+        let n = file
+            .read(&mut buf)
+            .await
+            .map_err(|e| DomainError::Storage(e.to_string()))?;
         if n == 0 {
             break;
         }
@@ -72,7 +75,15 @@ mod tests {
     fn checksums_parser() {
         let text = "abc123  other.exe\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 *MyApp-1.0-win64.exe\n";
         let h = find_in_checksums(text, "MyApp-1.0-win64.exe").unwrap();
-        assert_eq!(h, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
-        assert_eq!(normalize_expected_sha256("SHA256:E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"), Some("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855".into()));
+        assert_eq!(
+            h,
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            normalize_expected_sha256(
+                "SHA256:E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+            ),
+            Some("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855".into())
+        );
     }
 }

@@ -1,10 +1,10 @@
 use std::collections::{HashMap, HashSet};
 
-use gs_domain::{
-    ForgeKind, InstallKind, InstalledApp, Platform, Release, ReleaseAsset, RepoSummary, Review, Tweaks,
-    UserProfile,
-};
 use gs_domain::utils::{asset_filter::AssetFilter, release_lines, tracked_release, version_math};
+use gs_domain::{
+    ForgeKind, InstallKind, InstalledApp, Platform, Release, ReleaseAsset, RepoSummary, Review,
+    Tweaks, UserProfile,
+};
 
 use crate::images::AvatarCache;
 use crate::markdown::RawMdBlock;
@@ -30,6 +30,15 @@ pub struct AppState {
     pub home_popular: Vec<RepoSummary>,
     pub home_topic: Vec<RepoSummary>,
     pub home_topic_key: String,
+    pub home_feed_cursor: u32,
+    pub home_req_seq: u64,
+    pub last_home_platform: String,
+    pub self_update_tag: String,
+    pub self_update_asset_name: String,
+    pub self_update_asset_url: String,
+    pub self_update_asset_size: u64,
+    pub self_update_file: Option<String>,
+    pub self_update_busy: bool,
 
     pub search_results: Vec<RepoSummary>,
     pub search_page: u32,
@@ -117,6 +126,15 @@ impl AppState {
             home_popular: Vec::new(),
             home_topic: Vec::new(),
             home_topic_key: String::new(),
+            home_feed_cursor: 1,
+            home_req_seq: 0,
+            last_home_platform: String::new(),
+            self_update_tag: String::new(),
+            self_update_asset_name: String::new(),
+            self_update_asset_url: String::new(),
+            self_update_asset_size: 0,
+            self_update_file: None,
+            self_update_busy: false,
             search_results: Vec::new(),
             search_page: 1,
             search_last_query: String::new(),
@@ -170,25 +188,36 @@ impl AppState {
     }
 
     fn apply_trans(orig: &[RawMdBlock], trans: &[Option<String>], show: bool) -> Vec<RawMdBlock> {
-        orig.iter().enumerate().map(|(i, b)| {
-            let mut nb = b.clone();
-            if show {
-                if let Some(Some(t)) = trans.get(i) {
-                    if !t.is_empty() {
-                        nb.text = t.clone();
+        orig.iter()
+            .enumerate()
+            .map(|(i, b)| {
+                let mut nb = b.clone();
+                if show {
+                    if let Some(Some(t)) = trans.get(i) {
+                        if !t.is_empty() {
+                            nb.text = t.clone();
+                        }
                     }
                 }
-            }
-            nb
-        }).collect()
+                nb
+            })
+            .collect()
     }
 
     pub fn displayed_readme_blocks(&self) -> Vec<RawMdBlock> {
-        Self::apply_trans(&self.readme_blocks, &self.readme_trans_text, self.readme_show_translated)
+        Self::apply_trans(
+            &self.readme_blocks,
+            &self.readme_trans_text,
+            self.readme_show_translated,
+        )
     }
 
     pub fn displayed_changelog_blocks(&self) -> Vec<RawMdBlock> {
-        Self::apply_trans(&self.changelog_blocks, &self.changelog_trans_text, self.readme_show_translated)
+        Self::apply_trans(
+            &self.changelog_blocks,
+            &self.changelog_trans_text,
+            self.readme_show_translated,
+        )
     }
 
     pub fn is_zh(&self) -> bool {
@@ -221,7 +250,15 @@ impl AppState {
     }
 
     pub fn push_all_repo_models(&self, ui: &AppWindow, avatars: &AvatarCache) {
-        let build = |list: &[RepoSummary]| rc_model(repos_to_rows(list, avatars, &self.fav_keys, &self.installed_keys, &self.update_keys));
+        let build = |list: &[RepoSummary]| {
+            rc_model(repos_to_rows(
+                list,
+                avatars,
+                &self.fav_keys,
+                &self.installed_keys,
+                &self.update_keys,
+            ))
+        };
         ui.set_home_trending(build(&self.home_trending));
         ui.set_home_new_releases(build(&self.home_new));
         ui.set_home_popular(build(&self.home_popular));
@@ -235,22 +272,57 @@ impl AppState {
         ui.set_dev_repos(build(&self.dev_repos));
 
         if let Some(dr) = &self.detail_repo {
-            ui.set_detail_repo(repos_to_rows(std::slice::from_ref(dr), avatars, &self.fav_keys, &self.installed_keys, &self.update_keys).into_iter().next().unwrap());
+            ui.set_detail_repo(
+                repos_to_rows(
+                    std::slice::from_ref(dr),
+                    avatars,
+                    &self.fav_keys,
+                    &self.installed_keys,
+                    &self.update_keys,
+                )
+                .into_iter()
+                .next()
+                .unwrap(),
+            );
         }
     }
 
     pub fn push_installed_models(&self, ui: &AppWindow, avatars: &AvatarCache) {
         let avatar_url_for = |app: &InstalledApp| -> Option<String> {
-            self.repos_by_key.get(&repo_key(&app.host, &app.owner, &app.repo)).map(|r| r.avatar_url.clone())
+            self.repos_by_key
+                .get(&repo_key(&app.host, &app.owner, &app.repo))
+                .map(|r| r.avatar_url.clone())
         };
-        let rows: Vec<_> = self.installed.iter().map(|a| installed_to_row(a, avatars, avatar_url_for(a).as_deref())).collect();
-        let updates: Vec<_> = self.installed.iter().filter(|a| a.update_available).map(|a| installed_to_row(a, avatars, avatar_url_for(a).as_deref())).collect();
+        let rows: Vec<_> = self
+            .installed
+            .iter()
+            .map(|a| installed_to_row(a, avatars, avatar_url_for(a).as_deref()))
+            .collect();
+        let updates: Vec<_> = self
+            .installed
+            .iter()
+            .filter(|a| a.update_available)
+            .map(|a| installed_to_row(a, avatars, avatar_url_for(a).as_deref()))
+            .collect();
         ui.set_lib_installed(rc_model(rows));
         ui.set_lib_updates(rc_model(updates));
         ui.set_updates_count(self.installed.iter().filter(|a| a.update_available).count() as i32);
-        ui.set_detail_has_installed(self.detail_repo.as_ref().map(|r| self.installed.iter().any(|a| repo_key(&a.host, &a.owner, &a.repo) == repo_key_of(r))).unwrap_or(false));
+        ui.set_detail_has_installed(
+            self.detail_repo
+                .as_ref()
+                .map(|r| {
+                    self.installed
+                        .iter()
+                        .any(|a| repo_key(&a.host, &a.owner, &a.repo) == repo_key_of(r))
+                })
+                .unwrap_or(false),
+        );
         if let Some(dr) = &self.detail_repo {
-            if let Some(app) = self.installed.iter().find(|a| repo_key(&a.host, &a.owner, &a.repo) == repo_key_of(dr)) {
+            if let Some(app) = self
+                .installed
+                .iter()
+                .find(|a| repo_key(&a.host, &a.owner, &a.repo) == repo_key_of(dr))
+            {
                 ui.set_detail_installed_app_id(app.id.clone().into());
                 ui.set_detail_installed_version(app.installed_version.clone().into());
                 ui.set_detail_has_update(app.update_available);
@@ -295,7 +367,9 @@ impl AppState {
         ui.set_detail_release_lines(str_model(lines_set));
 
         let installed_app = self.detail_repo.as_ref().and_then(|dr| {
-            self.installed.iter().find(|a| repo_key(&a.host, &a.owner, &a.repo) == repo_key_of(dr))
+            self.installed
+                .iter()
+                .find(|a| repo_key(&a.host, &a.owner, &a.repo) == repo_key_of(dr))
         });
 
         let platform = platform_from_str(&ui.get_detail_platform_filter());
@@ -310,7 +384,11 @@ impl AppState {
             if self.stable_only && r.prerelease {
                 continue;
             }
-            let line = if multi { release_lines::line_of(&r.tag_name) } else { String::new() };
+            let line = if multi {
+                release_lines::line_of(&r.tag_name)
+            } else {
+                String::new()
+            };
             if !self.selected_line.is_empty() && line != self.selected_line {
                 continue;
             }
@@ -320,7 +398,16 @@ impl AppState {
             } else {
                 None
             };
-            out.push(release_row(r, expanded, rec_id, installed_app, &line, platform, arch, show_arch));
+            out.push(release_row(
+                r,
+                expanded,
+                rec_id,
+                installed_app,
+                &line,
+                platform,
+                arch,
+                show_arch,
+            ));
         }
         ui.set_detail_releases(rc_model(out));
         ui.set_detail_selected_line(self.selected_line.clone().into());
@@ -351,7 +438,11 @@ impl AppState {
             ui.set_detail_has_rec(false);
             return;
         };
-        let target_platform = if platform_str == "all" { Platform::current() } else { platform_from_str(platform_str) };
+        let target_platform = if platform_str == "all" {
+            Platform::current()
+        } else {
+            platform_from_str(platform_str)
+        };
         let arch = gs_domain::Arch::current();
         let filter = AssetFilter::parse(Some(&self.asset_filter));
 
@@ -361,8 +452,14 @@ impl AppState {
             .filter(|a| repo_key(&a.host, &a.owner, &a.repo) == repo_key_of(repo))
             .cloned()
             .collect();
-        let installed_asset_name = repo_apps.first().and_then(|a| a.installed_asset_name.clone());
-        let tokens = gs_domain::utils::asset_variant::deserialize_tokens(repo_apps.first().and_then(|a| a.preferred_tokens.as_deref()));
+        let installed_asset_name = repo_apps
+            .first()
+            .and_then(|a| a.installed_asset_name.clone());
+        let tokens = gs_domain::utils::asset_variant::deserialize_tokens(
+            repo_apps
+                .first()
+                .and_then(|a| a.preferred_tokens.as_deref()),
+        );
         let pinned_variant = repo_apps.first().and_then(|a| a.pinned_variant.clone());
         let preferred_glob = repo_apps.first().and_then(|a| a.preferred_glob.clone());
 
@@ -380,7 +477,10 @@ impl AppState {
                 preferred_glob: preferred_glob.as_deref(),
                 picked_index: None,
                 picked_sibling_count: None,
-                tracked_package_name: repo_apps.first().map(|a| a.package_name.as_str()).unwrap_or(&repo.name),
+                tracked_package_name: repo_apps
+                    .first()
+                    .map(|a| a.package_name.as_str())
+                    .unwrap_or(&repo.name),
                 installed_asset_name: installed_asset_name.as_deref(),
                 repo_apps: &repo_apps,
             },
@@ -392,9 +492,19 @@ impl AppState {
                 self.rec_asset = Some(res.primary_asset.clone());
                 ui.set_detail_has_rec(true);
                 ui.set_detail_rec_asset_name(res.primary_asset.name.clone().into());
-                let sha_note = if res.primary_asset.expected_sha256().is_some() { "  ·  SHA-256 √" } else { "" };
+                let sha_note = if res.primary_asset.expected_sha256().is_some() {
+                    "  ·  SHA-256 √"
+                } else {
+                    ""
+                };
                 ui.set_detail_rec_asset_meta(
-                    format!("大小 {}  ·  来源版本 {}{}", crate::format::fmt_bytes(res.primary_asset.size), res.tag_name, sha_note).into(),
+                    format!(
+                        "大小 {}  ·  来源版本 {}{}",
+                        crate::format::fmt_bytes(res.primary_asset.size),
+                        res.tag_name,
+                        sha_note
+                    )
+                    .into(),
                 );
             }
             None => {
@@ -424,22 +534,33 @@ impl AppState {
             list.push(r);
         }
 
-        let votes = self.my_review_state.as_ref().map(|m| m.votes.clone()).unwrap_or_default();
+        let votes = self
+            .my_review_state
+            .as_ref()
+            .map(|m| m.votes.clone())
+            .unwrap_or_default();
         let my_login = self.user_login.as_deref();
-        let rows: Vec<_> = list.iter().map(|r| review_to_row(r, my_login, votes.get(&r.id).copied().unwrap_or(0), avatars)).collect();
+        let rows: Vec<_> = list
+            .iter()
+            .map(|r| review_to_row(r, my_login, votes.get(&r.id).copied().unwrap_or(0), avatars))
+            .collect();
         ui.set_detail_reviews(rc_model(rows));
         ui.set_detail_reviews_has_more(self.reviews_has_more);
         ui.set_detail_reviews_unavailable(self.review_unavailable);
     }
 
-
-
-    pub fn build_mirror_rows(&self, mirrors: &[gs_domain::MirrorConfig], health: &std::collections::HashMap<String, bool>) -> Vec<crate::MirrorRow> {
+    pub fn build_mirror_rows(
+        &self,
+        mirrors: &[gs_domain::MirrorConfig],
+        health: &std::collections::HashMap<String, bool>,
+    ) -> Vec<crate::MirrorRow> {
         let mut rows: Vec<crate::MirrorRow> = Vec::new();
         // Synthetic "auto" entry at top for user selection convenience
         rows.push(crate::MirrorRow {
             id: "auto".into(),
-            name: self.tweaks_text("自动选择最快可用镜像", "Auto (fastest reachable)").into(),
+            name: self
+                .tweaks_text("自动选择最快可用镜像", "Auto (fastest reachable)")
+                .into(),
             template: "".into(),
             latency_text: "推荐".into(),
             is_selected: self.tweaks.mirror_id == "auto",
@@ -460,7 +581,11 @@ impl AppState {
     }
 
     fn tweaks_text(&self, zh: &str, en: &str) -> String {
-        if self.is_zh() { zh.into() } else { en.into() }
+        if self.is_zh() {
+            zh.into()
+        } else {
+            en.into()
+        }
     }
 
     pub fn version_is_newer(&self, a: &str, b: &str) -> bool {
@@ -485,7 +610,11 @@ pub fn host_to_forge_label(host: &str) -> String {
     }
 }
 
-pub fn row_for_asset(asset: &ReleaseAsset, is_rec: bool, installed: Option<&InstalledApp>) -> crate::AssetRow {
+pub fn row_for_asset(
+    asset: &ReleaseAsset,
+    is_rec: bool,
+    installed: Option<&InstalledApp>,
+) -> crate::AssetRow {
     asset_row(asset, is_rec, installed, Platform::current())
 }
 
@@ -495,4 +624,215 @@ pub fn import_kind_from_asset(name: &str) -> InstallKind {
 
 pub fn unused_repo_avatar_hint() -> &'static str {
     ""
+}
+
+/// Whether a repo fits the selected home platform filter (checks installer availability flags
+/// and platform release tags; allows unknown metadata only for non-`all` direct search results).
+pub fn supports_home_platform(r: &RepoSummary, plat: Platform, is_all: bool) -> bool {
+    if is_all {
+        if r.has_installers.is_empty() {
+            return true;
+        }
+        return r
+            .has_installers
+            .iter()
+            .any(|p| matches!(p, Platform::Windows | Platform::Macos | Platform::Linux));
+    }
+    if !r.has_installers.is_empty() {
+        return r.has_installers.contains(&plat) || r.platform_tags.contains_key(plat.key());
+    }
+    if !r.platform_tags.is_empty() {
+        return r.platform_tags.contains_key(plat.key());
+    }
+    true
+}
+
+fn filter_dedup_pick(
+    pool: Vec<RepoSummary>,
+    seen: &mut HashSet<String>,
+    plat: Platform,
+    is_all: bool,
+    hidden: &HashSet<String>,
+    limit: usize,
+) -> Vec<RepoSummary> {
+    let mut out = Vec::new();
+    for r in pool {
+        if out.len() >= limit {
+            break;
+        }
+        let key = repo_key_of(&r);
+        if seen.contains(&key) || hidden.contains(&key) {
+            continue;
+        }
+        if !supports_home_platform(&r, plat, is_all) {
+            continue;
+        }
+        seen.insert(key);
+        out.push(r);
+    }
+    out
+}
+
+/// Builds three shelves with STRICT cross-shelf and within-shelf deduplication and platform matching.
+pub fn build_home_shelves(
+    mut trend_pool: Vec<RepoSummary>,
+    mut new_pool: Vec<RepoSummary>,
+    mut pop_pool: Vec<RepoSummary>,
+    plat: Platform,
+    is_all: bool,
+    hidden: &HashSet<String>,
+    per_shelf: usize,
+) -> (Vec<RepoSummary>, Vec<RepoSummary>, Vec<RepoSummary>) {
+    // Stable sort by shelf-specific signal while preserving upstream order on ties:
+    trend_pool.sort_by(|a, b| {
+        b.trending_score
+            .partial_cmp(&a.trending_score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(b.stars.cmp(&a.stars))
+    });
+    new_pool.sort_by(|a, b| {
+        b.latest_release_date
+            .cmp(&a.latest_release_date)
+            .then(b.stars.cmp(&a.stars))
+    });
+    pop_pool.sort_by(|a, b| b.stars.cmp(&a.stars));
+
+    let mut seen: HashSet<String> = HashSet::new();
+    let s1 = filter_dedup_pick(
+        trend_pool.clone(),
+        &mut seen,
+        plat,
+        is_all,
+        hidden,
+        per_shelf,
+    );
+    let s2 = filter_dedup_pick(new_pool.clone(), &mut seen, plat, is_all, hidden, per_shelf);
+    // Popular shelf backfills from remaining trending/new items so the shelf is still full and rich.
+    let mut pop_combined = pop_pool;
+    pop_combined.extend(trend_pool);
+    pop_combined.extend(new_pool);
+    let s3 = filter_dedup_pick(pop_combined, &mut seen, plat, is_all, hidden, per_shelf);
+    (s1, s2, s3)
+}
+
+#[cfg(test)]
+mod home_shelf_tests {
+    use super::*;
+
+    fn mk(full: &str, plat_installers: Vec<Platform>, stars: u64, rel_date: &str) -> RepoSummary {
+        let (owner, name) = full.split_once('/').unwrap();
+        RepoSummary {
+            id: 1,
+            raw_id: 1,
+            host: "github.com".into(),
+            forge: gs_domain::ForgeKind::GitHub,
+            name: name.into(),
+            owner: owner.into(),
+            full_name: full.into(),
+            description: "".into(),
+            html_url: format!("https://github.com/{full}"),
+            avatar_url: "".into(),
+            default_branch: "main".into(),
+            stars,
+            forks: 0,
+            open_issues: 0,
+            language: None,
+            license: None,
+            topics: vec![],
+            downloads: 0,
+            daily_stars: 0,
+            trending_score: stars as f64,
+            popularity_score: stars as f64,
+            updated_at: None,
+            latest_release_tag: None,
+            latest_release_date: Some(rel_date.into()),
+            has_installers: plat_installers,
+            platform_tags: std::collections::BTreeMap::new(),
+            rating_avg: None,
+            rating_count: 0,
+            is_favourite: false,
+            is_installed: false,
+        }
+    }
+
+    #[test]
+    fn cross_shelf_dedup_is_strict_even_with_heavy_overlap() {
+        let a = mk("org/a", vec![Platform::Windows], 9000, "2026-12-01");
+        let b = mk("org/b", vec![Platform::Windows], 8000, "2026-12-26");
+        let c = mk("org/c", vec![Platform::Windows], 7000, "2026-12-20");
+        let overlap = vec![a.clone(), b.clone(), c.clone()];
+        let (s1, s2, s3) = build_home_shelves(
+            overlap.clone(),
+            overlap.clone(),
+            overlap,
+            Platform::Windows,
+            false,
+            &HashSet::new(),
+            10,
+        );
+        let keys1: HashSet<_> = s1.iter().map(repo_key_of).collect();
+        let keys2: HashSet<_> = s2.iter().map(repo_key_of).collect();
+        let keys3: HashSet<_> = s3.iter().map(repo_key_of).collect();
+        assert_eq!(keys1.len(), s1.len());
+        assert_eq!(keys2.len(), s2.len());
+        assert_eq!(keys3.len(), s3.len());
+        assert!(keys1.is_disjoint(&keys2), "shelf1 and shelf2 share items!");
+        assert!(keys1.is_disjoint(&keys3), "shelf1 and shelf3 share items!");
+        assert!(keys2.is_disjoint(&keys3), "shelf2 and shelf3 share items!");
+        assert_eq!(s1.len() + s2.len() + s3.len(), 3);
+    }
+
+    #[test]
+    fn platform_filter_respects_installer_flags() {
+        let win_only = mk("org/win", vec![Platform::Windows], 100, "2026-12-20");
+        let android_only = mk("org/android", vec![Platform::Android], 99999, "2026-12-26");
+        let (s1, s2, s3) = build_home_shelves(
+            vec![android_only.clone(), win_only.clone()],
+            vec![android_only.clone(), win_only.clone()],
+            vec![android_only],
+            Platform::Windows,
+            false,
+            &HashSet::new(),
+            10,
+        );
+        assert_eq!(
+            s1.len() + s2.len() + s3.len(),
+            1,
+            "android-only app leaked into Windows home"
+        );
+    }
+
+    #[test]
+    fn hidden_repos_are_excluded_from_all_shelves() {
+        let a = mk("org/hidden", vec![Platform::Windows], 100, "2026-12-20");
+        let mut hidden = HashSet::new();
+        hidden.insert(repo_key_of(&a));
+        let (s1, s2, s3) = build_home_shelves(
+            vec![a.clone()],
+            vec![a.clone()],
+            vec![a],
+            Platform::Windows,
+            false,
+            &hidden,
+            10,
+        );
+        assert!(s1.is_empty() && s2.is_empty() && s3.is_empty());
+    }
+
+    #[test]
+    fn all_platform_mode_still_prefers_desktop_installable_apps() {
+        let android_only = mk("org/android", vec![Platform::Android], 99999, "2026-12-26");
+        let mac_app = mk("org/mac", vec![Platform::Macos], 5000, "2026-12-26");
+        let (s1, _, _) = build_home_shelves(
+            vec![android_only, mac_app],
+            vec![],
+            vec![],
+            Platform::Windows,
+            true,
+            &HashSet::new(),
+            10,
+        );
+        assert_eq!(s1.len(), 1);
+        assert_eq!(s1[0].full_name, "org/mac");
+    }
 }

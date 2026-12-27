@@ -17,43 +17,88 @@ pub async fn run_api_smoke() -> Result<(), String> {
 
     // 1. Pre-scoped URLs
     let pat_url = AuthService::pre_scoped_pat_url();
-    assert!(pat_url.contains("scopes=") && pat_url.contains("read%3Auser") || pat_url.contains("read:user"), "pat_url missing scopes: {pat_url}");
+    assert!(
+        pat_url.contains("scopes=") && pat_url.contains("read%3Auser")
+            || pat_url.contains("read:user"),
+        "pat_url missing scopes: {pat_url}"
+    );
     let oauth_url = AuthService::pre_scoped_oauth_url(gs_domain::DEFAULT_GITHUB_CLIENT_ID);
-    assert!(oauth_url.contains("login/oauth/authorize") && oauth_url.contains("scope="), "oauth url invalid: {oauth_url}");
+    assert!(
+        oauth_url.contains("login/oauth/authorize") && oauth_url.contains("scope="),
+        "oauth url invalid: {oauth_url}"
+    );
     println!("[SMOKE PASS] 1. Pre-scoped token & OAuth URLs generated correctly");
 
     // 2. Home shelves from official backend
-    let trending = github.home_shelf(HomeShelf::Trending, Platform::current(), 10).await.map_err(|e| format!("trending shelf failed: {e:?}"))?;
+    let trending = github
+        .home_shelf(HomeShelf::Trending, Platform::current(), 10)
+        .await
+        .map_err(|e| format!("trending shelf failed: {e:?}"))?;
     if trending.is_empty() {
         return Err("trending shelf returned empty list".into());
     }
-    println!("[SMOKE PASS] 2. Home trending shelf loaded {} repos (first: {})", trending.len(), trending[0].full_name);
+    println!(
+        "[SMOKE PASS] 2. Home trending shelf loaded {} repos (first: {})",
+        trending.len(),
+        trending[0].full_name
+    );
 
     // 3. Topic bucket
-    let topics = github.topic_bucket_repos(TopicCategory::Privacy, Platform::current(), 5).await.map_err(|e| format!("topic bucket failed: {e:?}"))?;
-    println!("[SMOKE PASS] 3. Topic bucket loaded {} privacy repos", topics.len());
+    let topics = github
+        .topic_bucket_repos(TopicCategory::Privacy, Platform::current(), 5)
+        .await
+        .map_err(|e| format!("topic bucket failed: {e:?}"))?;
+    println!(
+        "[SMOKE PASS] 3. Topic bucket loaded {} privacy repos",
+        topics.len()
+    );
 
     // 4. Search (backend + fallback)
-    let (results, _, _) = github.search("neovim", gs_domain::SearchSort::Stars, None, 1, 10, None).await.map_err(|e| format!("search failed: {e:?}"))?;
+    let (results, _, _) = github
+        .search("neovim", gs_domain::SearchSort::Stars, None, 1, 10, None)
+        .await
+        .map_err(|e| format!("search failed: {e:?}"))?;
     if results.is_empty() {
         return Err("search returned no results".into());
     }
     println!("[SMOKE PASS] 4. Search returned {} repos", results.len());
 
     // 5. Repo details, releases, README for neovim/neovim
-    let repo = github.get_repo("neovim", "neovim", "github.com").await.map_err(|e| format!("get_repo failed: {e:?}"))?;
-    let releases = github.releases(&repo.owner, &repo.name, &repo.host, 1, 5).await.map_err(|e| format!("releases failed: {e:?}"))?;
-    let readme = github.readme(&repo.owner, &repo.name, &repo.default_branch, &repo.host).await.map_err(|e| format!("readme failed: {e:?}"))?;
+    let repo = github
+        .get_repo("neovim", "neovim", "github.com")
+        .await
+        .map_err(|e| format!("get_repo failed: {e:?}"))?;
+    let releases = github
+        .releases(&repo.owner, &repo.name, &repo.host, 1, 5)
+        .await
+        .map_err(|e| format!("releases failed: {e:?}"))?;
+    let readme = github
+        .readme(&repo.owner, &repo.name, &repo.default_branch, &repo.host)
+        .await
+        .map_err(|e| format!("readme failed: {e:?}"))?;
     if readme.len() < 50 {
         return Err("readme too short".into());
     }
-    println!("[SMOKE PASS] 5. Repo {} has {} releases fetched, README {} chars", repo.full_name, releases.len(), readme.len());
+    println!(
+        "[SMOKE PASS] 5. Repo {} has {} releases fetched, README {} chars",
+        repo.full_name,
+        releases.len(),
+        readme.len()
+    );
 
     // 6. Smart asset recommendation on current platform
     let mut found_rec = false;
     for r in &releases {
-        if let Some(a) = gs_install::updater::recommended_asset(&r.assets, Platform::current(), gs_domain::Arch::current()) {
-            println!("[SMOKE PASS] 6. Smart asset recommended: {} ({})", a.name, crate::format::fmt_bytes(a.size));
+        if let Some(a) = gs_install::updater::recommended_asset(
+            &r.assets,
+            Platform::current(),
+            gs_domain::Arch::current(),
+        ) {
+            println!(
+                "[SMOKE PASS] 6. Smart asset recommended: {} ({})",
+                a.name,
+                crate::format::fmt_bytes(a.size)
+            );
             found_rec = true;
             break;
         }
@@ -66,24 +111,48 @@ pub async fn run_api_smoke() -> Result<(), String> {
     let url = "https://github.com/neovim/neovim/releases/download/v0.10.0/nvim-win64.msi";
     let cands = mirrors.candidate_urls(url, "auto").await;
     assert!(cands.len() >= 2, "candidate mirrors too few");
-    println!("[SMOKE PASS] 7. Auto mirror candidates: {} options", cands.len());
+    println!(
+        "[SMOKE PASS] 7. Auto mirror candidates: {} options",
+        cands.len()
+    );
 
     // 8. Reviews public read (optional backend feature — report status, never fail downloads)
-    match reviews.list_reviews("neovim", "neovim", "github.com", "top", None, 1, 5, None).await {
-        Ok(p) => println!("[SMOKE PASS] 8. Reviews API reachable: {} reviews, average {:?}", p.reviews.len(), p.summary.average),
-        Err(e) => println!("[SMOKE PASS] 8. Reviews API returned {} (graceful optional state handled by UI)", e.kind_key()),
+    match reviews
+        .list_reviews("neovim", "neovim", "github.com", "top", None, 1, 5, None)
+        .await
+    {
+        Ok(p) => println!(
+            "[SMOKE PASS] 8. Reviews API reachable: {} reviews, average {:?}",
+            p.reviews.len(),
+            p.summary.average
+        ),
+        Err(e) => println!(
+            "[SMOKE PASS] 8. Reviews API returned {} (graceful optional state handled by UI)",
+            e.kind_key()
+        ),
     }
 
     // 9. Device flow start test (live OAuth device code request — verifies endpoint reachable)
-    match auth.start_device_flow(gs_domain::DEFAULT_GITHUB_CLIENT_ID).await {
-        Ok(d) => println!("[SMOKE PASS] 9. GitHub Device Flow live check succeeded (user_code format {})", d.user_code),
-        Err(e) => println!("[SMOKE WARN] 9. Device flow start failed (may be restricted for public client): {}", e.kind_key()),
+    match auth
+        .start_device_flow(gs_domain::DEFAULT_GITHUB_CLIENT_ID)
+        .await
+    {
+        Ok(d) => println!(
+            "[SMOKE PASS] 9. GitHub Device Flow live check succeeded (user_code format {})",
+            d.user_code
+        ),
+        Err(e) => println!(
+            "[SMOKE WARN] 9. Device flow start failed (may be restricted for public client): {}",
+            e.kind_key()
+        ),
     }
 
     // 10. Free translation engine (Bing LLM-first with MyMemory fallback)
     match run_translate_smoke().await {
         Ok(()) => {}
-        Err(e) => println!("[SMOKE WARN] 10. Live translation smoke warning (network dependent): {e}"),
+        Err(e) => {
+            println!("[SMOKE WARN] 10. Live translation smoke warning (network dependent): {e}")
+        }
     }
 
     println!("[SMOKE ALL PASS] All core smoke checks completed.");
@@ -96,8 +165,14 @@ pub async fn run_translate_smoke() -> Result<(), String> {
     let tr = gs_forge::TranslationService::new(http);
     let target = gs_forge::translate::target_for_locale("zh-CN");
     let sample = "GitHub Store is an open-source app store. It downloads releases directly from GitHub with mirror acceleration.";
-    let out = tr.translate_text(sample, &target, "", "").await.map_err(|e| format!("all free translation providers failed: {e:?}"))?;
-    println!("[SMOKE TRANSLATE] provider={} source_lang={} -> {}", out.provider, out.source_lang, out.text);
+    let out = tr
+        .translate_text(sample, &target, "", "")
+        .await
+        .map_err(|e| format!("all free translation providers failed: {e:?}"))?;
+    println!(
+        "[SMOKE TRANSLATE] provider={} source_lang={} -> {}",
+        out.provider, out.source_lang, out.text
+    );
     if out.text.trim().is_empty() || out.text == sample {
         return Err(format!("unexpected untranslated output: {}", out.text));
     }
@@ -117,7 +192,10 @@ pub async fn run_ui_smoke(c: &crate::controller::Controller) {
     set_stage("booting");
     tokio::time::sleep(Duration::from_millis(2800)).await;
     let trending_count = c.ui_count_trending();
-    log::info!("[UI-SMOKE] Step 1 Home rendered: trending_count={}", trending_count);
+    log::info!(
+        "[UI-SMOKE] Step 1 Home rendered: trending_count={}",
+        trending_count
+    );
     println!("[UI-SMOKE] Step 1 Home rendered: trending_count={trending_count}");
 
     set_stage("home");
@@ -147,7 +225,12 @@ pub async fn run_ui_smoke(c: &crate::controller::Controller) {
     tokio::time::sleep(Duration::from_millis(6500)).await;
 
     // Step 3: Open rich Details page (neovim/neovim has cross-platform releases & README)
-    if let Ok(repo) = c.inner.github.get_repo("neovim", "neovim", "github.com").await {
+    if let Ok(repo) = c
+        .inner
+        .github
+        .get_repo("neovim", "neovim", "github.com")
+        .await
+    {
         c.open_details_inner(repo).await;
     } else {
         let first_opt = { c.state_guard().search_results.first().cloned() };
@@ -159,10 +242,20 @@ pub async fn run_ui_smoke(c: &crate::controller::Controller) {
 
     let (rec_name, rec_has, rel_len, md_len) = {
         let st = c.state_guard();
-        (st.rec_asset.as_ref().map(|a| a.name.clone()).unwrap_or_default(), st.rec_asset.is_some(), st.releases_raw.len(), st.readme_blocks.len())
+        (
+            st.rec_asset
+                .as_ref()
+                .map(|a| a.name.clone())
+                .unwrap_or_default(),
+            st.rec_asset.is_some(),
+            st.releases_raw.len(),
+            st.readme_blocks.len(),
+        )
     };
     println!("[UI-SMOKE] Step 3 Details: releases={rel_len}, readme_blocks={md_len}, has_rec={rec_has}, rec={rec_name}");
-    log::info!("[UI-SMOKE] Step 3 Details: releases={rel_len}, readme_blocks={md_len}, rec={rec_name}");
+    log::info!(
+        "[UI-SMOKE] Step 3 Details: releases={rel_len}, readme_blocks={md_len}, rec={rec_name}"
+    );
 
     set_stage("details_readme");
     tokio::time::sleep(Duration::from_millis(6000)).await;

@@ -1,5 +1,6 @@
 use gs_domain::utils::{
-    asset_filter::AssetFilter, asset_selector, asset_variant, tracked_release, update_verdict, version_math,
+    asset_filter::AssetFilter, asset_selector, asset_variant, tracked_release, update_verdict,
+    version_math,
 };
 use gs_domain::{Arch, InstallKind, InstalledApp, Platform, Release, Tweaks};
 
@@ -17,14 +18,21 @@ pub fn platform_for_app(app: &InstalledApp) -> Platform {
 /// Port of upstream update-check pipeline (`TrackedReleaseResolver` + `UpdateVerdict`).
 /// Stores the matched asset metadata on the `InstalledApp` so "update now" downloads the exact
 /// asset the check just described (upstream `AppsViewModel.resolveUpdateTarget`).
-pub fn compute_update(app: &InstalledApp, releases: &[Release], tweaks: &Tweaks, repo_apps: &[InstalledApp]) -> InstalledApp {
+pub fn compute_update(
+    app: &InstalledApp,
+    releases: &[Release],
+    tweaks: &Tweaks,
+    repo_apps: &[InstalledApp],
+) -> InstalledApp {
     let mut updated = app.clone();
     let platform = platform_for_app(app);
     let arch = Arch::current();
     let filter = AssetFilter::parse(app.asset_filter_regex.as_deref());
     let tokens = asset_variant::deserialize_tokens(app.preferred_tokens.as_deref());
     let preferred_variant = app.pinned_variant.clone().or_else(|| {
-        app.installed_asset_name.as_deref().and_then(|n| asset_variant::extract_variant(n, app.installed_version.as_str().into()))
+        app.installed_asset_name
+            .as_deref()
+            .and_then(|n| asset_variant::extract_variant(n, app.installed_version.as_str().into()))
     });
 
     let params = ResolveParams {
@@ -59,7 +67,10 @@ pub fn compute_update(app: &InstalledApp, releases: &[Release], tweaks: &Tweaks,
     let prev_digest = app.latest_asset_digest.clone();
     let prev_size = app.latest_asset_size;
 
-    let installed_tag = app.installed_tag.clone().or_else(|| Some(app.installed_version.clone()));
+    let installed_tag = app
+        .installed_tag
+        .clone()
+        .or_else(|| Some(app.installed_version.clone()));
     let verdict = update_verdict::decide(
         &update_verdict::InstalledInfo {
             tag: installed_tag.clone(),
@@ -94,10 +105,17 @@ pub fn compute_update(app: &InstalledApp, releases: &[Release], tweaks: &Tweaks,
 
     // Also consider strict numeric version increase (covers stable SemVer straightforwardly).
     let numeric_newer = version_math::is_version_newer(Some(&tag), Some(&app.installed_version));
-    let skipped = app.skipped_tag.as_deref().map(|s| version_math::is_exact_same_version(Some(s), Some(&tag))).unwrap_or(false);
+    let skipped = app
+        .skipped_tag
+        .as_deref()
+        .map(|s| version_math::is_exact_same_version(Some(s), Some(&tag)))
+        .unwrap_or(false);
 
     updated.latest_tag = Some(tag.clone());
-    updated.latest_version = Some(asset_variant::tag_version(Some(&tag)).unwrap_or_else(|| version_math::normalize_version(Some(&tag))));
+    updated.latest_version = Some(
+        asset_variant::tag_version(Some(&tag))
+            .unwrap_or_else(|| version_math::normalize_version(Some(&tag))),
+    );
     updated.latest_published_at = Some(resolved.published_at.clone());
     updated.latest_release_id = Some(resolved.release_id);
     updated.latest_asset_id = Some(matched_asset.id);
@@ -123,7 +141,10 @@ pub fn stored_update_target(app: &InstalledApp) -> Option<UpdateDownloadTarget> 
     let url = app.latest_asset_url.as_ref()?;
     Some(UpdateDownloadTarget {
         asset_url: url.clone(),
-        asset_name: app.latest_asset_name.clone().unwrap_or_else(|| "download.bin".into()),
+        asset_name: app
+            .latest_asset_name
+            .clone()
+            .unwrap_or_else(|| "download.bin".into()),
         asset_size: app.latest_asset_size.unwrap_or(0),
         asset_id: app.latest_asset_id.unwrap_or(0),
         sha256: app.latest_asset_digest.clone(),
@@ -132,10 +153,16 @@ pub fn stored_update_target(app: &InstalledApp) -> Option<UpdateDownloadTarget> 
 }
 
 /// Picks the single best recommended asset for Details page (for a given platform/arch).
-pub fn recommended_asset(assets: &[gs_domain::ReleaseAsset], platform: Platform, arch: Arch) -> Option<gs_domain::ReleaseAsset> {
+pub fn recommended_asset(
+    assets: &[gs_domain::ReleaseAsset],
+    platform: Platform,
+    arch: Arch,
+) -> Option<gs_domain::ReleaseAsset> {
     let filtered: Vec<gs_domain::ReleaseAsset> = assets
         .iter()
-        .filter(|a| gs_domain::utils::asset_platform::is_installable_for_platform(&a.name, platform, true))
+        .filter(|a| {
+            gs_domain::utils::asset_platform::is_installable_for_platform(&a.name, platform, true)
+        })
         .cloned()
         .collect();
     if filtered.is_empty() {

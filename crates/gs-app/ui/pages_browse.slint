@@ -118,10 +118,11 @@ export component HomePage inherits Rectangle {
                     vertical-alignment: center;
                 }
                 AppButton {
-                    label: Strings.refresh;
+                    label: root.loading ? Strings.loading : Strings.refresh;
                     icon-name: "refresh";
                     small: true;
                     variant: 2;
+                    enabled: !root.loading;
                     clicked => { root.refresh-home(); }
                 }
             }

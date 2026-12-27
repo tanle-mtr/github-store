@@ -98,14 +98,35 @@ jobs:
       - name: Build release binary
         run: cargo build --release --locked -p github-store --target ${{ matrix.target }}
 
-      - name: Package Windows zip
+      - name: Package Windows portable zip and NSIS setup installer
         if: matrix.kind == 'windows'
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force dist-out, pkg-stage | Out-Null
           Copy-Item "target/${{ matrix.target }}/release/github-store.exe" "pkg-stage/github-store.exe"
           Copy-Item "README.md", "LICENSE" "pkg-stage/"
           Compress-Archive -Path "pkg-stage/*" -DestinationPath "dist-out/${{ matrix.artifact_name }}.zip" -Force
+
+          $makensis = $null
+          foreach ($c in @("makensis.exe", "C:\Program Files (x86)\NSIS\makensis.exe", "C:\Program Files\NSIS\makensis.exe")) {
+              if (Test-Path $c) { $makensis = (Resolve-Path $c).Path; break }
+              $cmd = Get-Command $c -ErrorAction SilentlyContinue
+              if ($cmd) { $makensis = $cmd.Source; break }
+          }
+          if (-not $makensis) {
+              Write-Output "NSIS not preinstalled; installing via Chocolatey..."
+              choco install nsis -y --no-progress
+              if (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe") {
+                  $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+              } else {
+                  $makensis = (Get-Command makensis.exe).Source
+              }
+          }
+          Write-Output "Using NSIS: $makensis"
+          & $makensis /V3 "/DAPPVER=1.1.0" "/DOUTFILE=dist-out\github-store-setup-windows-x86_64.exe" "installer\windows\github-store.nsi"
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed with exit code $LASTEXITCODE" }
+          if (-not (Test-Path "dist-out/github-store-setup-windows-x86_64.exe")) { throw "Setup installer output missing" }
 
       - name: Package macOS .app, .zip and .dmg
         if: matrix.kind == 'macos'
@@ -119,7 +140,7 @@ jobs:
           cp LICENSE README.md "$APP_DIR/Contents/Resources/" || true
 
           # Best-effort icon generation via macOS built-in tools
-          SRC_ICON="android/app/src/main/res/drawable/ic_launcher.png"
+          SRC_ICON="assets/icon_1024.png"
           if [ -f "$SRC_ICON" ]; then
             mkdir -p icon.iconset
             for size in 16 32 64 128 256 512; do
@@ -139,8 +160,8 @@ jobs:
             <key>CFBundleIdentifier</key><string>org.githubstore.rust</string>
             <key>CFBundleName</key><string>GitHub Store</string>
             <key>CFBundleDisplayName</key><string>GitHub Store</string>
-            <key>CFBundleVersion</key><string>1.0.0</string>
-            <key>CFBundleShortVersionString</key><string>1.0.0</string>
+            <key>CFBundleVersion</key><string>1.1.0</string>
+            <key>CFBundleShortVersionString</key><string>1.1.0</string>
             <key>CFBundlePackageType</key><string>APPL</string>
             <key>CFBundleIconFile</key><string>AppIcon</string>
             <key>NSHighResolutionCapable</key><true/>
@@ -170,10 +191,12 @@ jobs:
           mkdir -p "$DEB/DEBIAN" "$DEB/usr/bin" "$DEB/usr/share/applications" "$DEB/usr/share/pixmaps"
           cp "target/${{ matrix.target }}/release/github-store" "$DEB/usr/bin/github-store"
           chmod 755 "$DEB/usr/bin/github-store"
-          cp android/app/src/main/res/drawable/ic_launcher.png "$DEB/usr/share/pixmaps/github-store.png" || true
+          mkdir -p "$DEB/usr/share/icons/hicolor"
+          cp -R installer/linux/icons/. "$DEB/usr/share/icons/hicolor/" || true
+          cp assets/icon_1024.png "$DEB/usr/share/pixmaps/github-store.png" || true
           cat > "$DEB/DEBIAN/control" <<CONTROL
           Package: github-store
-          Version: 1.0.0
+          Version: 1.1.0
           Section: utils
           Priority: optional
           Architecture: amd64
@@ -356,6 +379,9 @@ jobs:
 
           ## ✨ 本版亮点
 
+          - **正式安装包与专属图标**：Windows 提供中文 NSIS 安装包（免管理员权限安装到 \`%LOCALAPPDATA%\\GitHubStore\`、开始菜单/桌面快捷方式、完整卸载程序、支持 \`/S\` 静默安装）；全平台换新品牌图标；Windows 已彻底移除黑控制台窗口。
+          - **应用内自动更新**：启动自动静默检查本软件新版本（支持“忽略此版本”），设置页可手动检查；一键镜像加速下载、SHA-256 完整性校验、自动安装并重启。
+          - **发现页全面修复**：默认锁定并高亮当前系统（Windows 默认只推荐有 Windows 安装包的项目）；全局跨货架去重（同一仓库绝不重复出现）；点击刷新轮换取新精选页并展示加载/完成反馈；公告关闭按钮恢复可用。
           - **详情自动翻译为系统语言**：Bing 免费网页翻译（国内直连、LLM 增强）优先，MyMemory 官方免费 API 兜底，支持自定义 LibreTranslate；自动识别系统语言、跳过代码与图片块、SQLite 本地缓存、一键切换原文/译文。
           - **256 线程下载引擎**：1–256 单任务线程可调，分块并发、断点续传（跨重启保留进度）、暂停/恢复/取消、镜像自动切换、SHA-256 校验。
           - **预选权限 GitHub 授权**：内置预选 \`scopes\` 的 Token 生成链接（\`repo, read:user, user:email, gist\` 自动勾选）+ Device Flow 设备码登录（自动回退官方后端通道）。
@@ -365,7 +391,8 @@ jobs:
 
           | 平台 | 文件 |
           | --- | --- |
-          | Windows 10/11 x64 | \`github-store-windows-x86_64.zip\`（解压运行 \`github-store.exe\`） |
+          | Windows 10/11 x64（**安装包推荐**） | \`github-store-setup-windows-x86_64.exe\`（中文安装向导，自动创建快捷方式） |
+          | Windows 10/11 x64（便携免安装） | \`github-store-windows-x86_64.zip\` |
           | macOS Apple Silicon (M 系列) | \`github-store-macos-arm64.dmg\` 或 \`.zip\` |
           | macOS Intel | \`github-store-macos-x86_64.dmg\` 或 \`.zip\` |
           | Linux x86_64 (Debian/Ubuntu) | \`github-store-linux-x86_64.deb\` |

@@ -1,15 +1,19 @@
 use std::collections::HashSet;
 
-use gs_domain::{
-    DownloadState, DownloadTaskInfo, InstalledApp, MirrorConfig, MirrorType, Platform, Release, ReleaseAsset,
-    RepoSummary, Review, TopicCategory,
+use gs_domain::utils::{
+    arch_matcher, asset_platform, asset_selector, asset_variant, update_verdict,
 };
-use gs_domain::utils::{arch_matcher, asset_platform, asset_selector, asset_variant, update_verdict};
+use gs_domain::{
+    DownloadState, DownloadTaskInfo, InstalledApp, MirrorConfig, MirrorType, Platform, Release,
+    ReleaseAsset, RepoSummary, Review, TopicCategory,
+};
 use slint::{Image, Model, ModelRc, SharedString, VecModel};
 
 use crate::format::{avatar_bg, fmt_bytes, fmt_count, fmt_date, fmt_speed, initials, lang_color};
 use crate::images::AvatarCache;
-use crate::{AssetRow, CollectionRow, DownloadRow, InstalledRow, MirrorRow, ReleaseRow, RepoRow, ReviewRow};
+use crate::{
+    AssetRow, CollectionRow, DownloadRow, InstalledRow, MirrorRow, ReleaseRow, RepoRow, ReviewRow,
+};
 
 pub fn repo_key(host: &str, owner: &str, name: &str) -> String {
     format!("{host}|{owner}|{name}")
@@ -24,7 +28,12 @@ pub fn rc_model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
 }
 
 pub fn str_model(items: Vec<String>) -> ModelRc<SharedString> {
-    ModelRc::new(VecModel::from(items.into_iter().map(SharedString::from).collect::<Vec<_>>()))
+    ModelRc::new(VecModel::from(
+        items
+            .into_iter()
+            .map(SharedString::from)
+            .collect::<Vec<_>>(),
+    ))
 }
 
 fn platform_badges(r: &RepoSummary) -> String {
@@ -50,7 +59,10 @@ pub fn repo_to_row(
     update_keys: &HashSet<String>,
 ) -> RepoRow {
     let key = repo_key_of(r);
-    let avatar = avatars.get_cached(&r.avatar_url).map(|p| p.to_slint()).unwrap_or_default();
+    let avatar = avatars
+        .get_cached(&r.avatar_url)
+        .map(|p| p.to_slint())
+        .unwrap_or_default();
     RepoRow {
         key: key.clone().into(),
         host: r.host.clone().into(),
@@ -120,7 +132,11 @@ pub fn asset_row(
         },
         None => {
             let lower = a.name.to_lowercase();
-            if lower.ends_with(".zip") || lower.ends_with(".7z") || lower.ends_with(".tar.gz") || lower.ends_with(".tgz") {
+            if lower.ends_with(".zip")
+                || lower.ends_with(".7z")
+                || lower.ends_with(".tar.gz")
+                || lower.ends_with(".tgz")
+            {
                 "Archive".to_string()
             } else {
                 "Other".to_string()
@@ -136,7 +152,9 @@ pub fn asset_row(
     let mut status_label = String::new();
     let mut status_kind = 0i32;
     if let Some(app) = installed_app {
-        if app.installed_asset_name.as_deref() == Some(&a.name) || asset_variant::tag_glob(&a.name, None).is_some() {
+        if app.installed_asset_name.as_deref() == Some(&a.name)
+            || asset_variant::tag_glob(&a.name, None).is_some()
+        {
             if app.installed_asset_name.as_deref() == Some(&a.name) {
                 if app.update_available && plat == Some(current_platform) {
                     status_label = "可更新".to_string();
@@ -152,7 +170,8 @@ pub fn asset_row(
 
     let lower = a.name.to_lowercase();
     let installable_here = plat.map(|p| p == Platform::current()).unwrap_or_else(|| {
-        (lower.ends_with(".zip") || lower.ends_with(".tar.gz") || lower.ends_with(".tgz")) && !cfg!(target_os = "android")
+        (lower.ends_with(".zip") || lower.ends_with(".tar.gz") || lower.ends_with(".tgz"))
+            && !cfg!(target_os = "android")
     });
 
     AssetRow {
@@ -162,7 +181,11 @@ pub fn asset_row(
         downloads_text: fmt_count(a.download_count).into(),
         platform_label: plat_label.into(),
         arch_label: arch_label.into(),
-        format_label: lower.rsplit_once('.').map(|(_, e)| format!(".{e}")).unwrap_or_default().into(),
+        format_label: lower
+            .rsplit_once('.')
+            .map(|(_, e)| format!(".{e}"))
+            .unwrap_or_default()
+            .into(),
         status_label: status_label.into(),
         status_kind,
         sha256_available: a.expected_sha256().is_some(),
@@ -194,8 +217,11 @@ pub fn release_row(
                 if platform_filter == Platform::All {
                     true
                 } else {
-                    asset_platform::is_installable_for_platform(&a.name, platform_filter, show_archives)
-                        || asset_platform::asset_platform_of(&a.name) == Some(platform_filter)
+                    asset_platform::is_installable_for_platform(
+                        &a.name,
+                        platform_filter,
+                        show_archives,
+                    ) || asset_platform::asset_platform_of(&a.name) == Some(platform_filter)
                 }
             })
             .cloned()
@@ -203,11 +229,22 @@ pub fn release_row(
         let sorted = asset_selector::sorted_best(
             &filtered,
             arch,
-            &platform_filter.default_extension_priority().into_iter().map(|s| s.to_string()).collect::<Vec<_>>(),
+            &platform_filter
+                .default_extension_priority()
+                .into_iter()
+                .map(|s| s.to_string())
+                .collect::<Vec<_>>(),
         );
         asset_rows = sorted
             .iter()
-            .map(|a| asset_row(a, Some(a.id) == rec_asset_id, installed_app, Platform::current()))
+            .map(|a| {
+                asset_row(
+                    a,
+                    Some(a.id) == rec_asset_id,
+                    installed_app,
+                    Platform::current(),
+                )
+            })
             .collect();
     }
 
@@ -225,8 +262,15 @@ pub fn release_row(
     }
 }
 
-pub fn installed_to_row(app: &InstalledApp, avatars: &AvatarCache, repo_avatar_url: Option<&str>) -> InstalledRow {
-    let avatar = repo_avatar_url.and_then(|u| avatars.get_cached(u)).map(|p| p.to_slint()).unwrap_or_default();
+pub fn installed_to_row(
+    app: &InstalledApp,
+    avatars: &AvatarCache,
+    repo_avatar_url: Option<&str>,
+) -> InstalledRow {
+    let avatar = repo_avatar_url
+        .and_then(|u| avatars.get_cached(u))
+        .map(|p| p.to_slint())
+        .unwrap_or_default();
     let kind_text = match app.install_kind {
         gs_domain::InstallKind::InstallerExe => ".exe",
         gs_domain::InstallKind::InstallerMsi => ".msi",
@@ -246,7 +290,12 @@ pub fn installed_to_row(app: &InstalledApp, avatars: &AvatarCache, repo_avatar_u
         repo_full_name: app.full_name.clone().into(),
         key: repo_key(&app.host, &app.owner, &app.repo).into(),
         version: app.installed_version.clone().into(),
-        latest_version: app.latest_tag.clone().or_else(|| app.latest_version.clone()).unwrap_or_default().into(),
+        latest_version: app
+            .latest_tag
+            .clone()
+            .or_else(|| app.latest_version.clone())
+            .unwrap_or_default()
+            .into(),
         has_update: app.update_available,
         pending: app.pending_install,
         install_kind_text: kind_text.into(),
@@ -262,16 +311,36 @@ pub fn download_to_row(t: &DownloadTaskInfo, lang_zh: bool) -> DownloadRow {
         DownloadState::Queued => (if lang_zh { "排队中" } else { "Queued" }, (190, 200, 230)),
         DownloadState::Running => (if lang_zh { "下载中" } else { "Running" }, (168, 199, 250)),
         DownloadState::Paused => (if lang_zh { "已暂停" } else { "Paused" }, (244, 196, 106)),
-        DownloadState::Verifying => (if lang_zh { "校验 SHA-256" } else { "Verifying" }, (168, 199, 250)),
-        DownloadState::Completed => (if lang_zh { "已完成" } else { "Completed" }, (123, 216, 164)),
+        DownloadState::Verifying => (
+            if lang_zh {
+                "校验 SHA-256"
+            } else {
+                "Verifying"
+            },
+            (168, 199, 250),
+        ),
+        DownloadState::Completed => (
+            if lang_zh { "已完成" } else { "Completed" },
+            (123, 216, 164),
+        ),
         DownloadState::Failed => (if lang_zh { "下载失败" } else { "Failed" }, (255, 138, 128)),
-        DownloadState::Cancelled => (if lang_zh { "已取消" } else { "Cancelled" }, (139, 145, 165)),
-        DownloadState::Installing => (if lang_zh { "安装中" } else { "Installing" }, (168, 199, 250)),
+        DownloadState::Cancelled => (
+            if lang_zh { "已取消" } else { "Cancelled" },
+            (139, 145, 165),
+        ),
+        DownloadState::Installing => (
+            if lang_zh { "安装中" } else { "Installing" },
+            (168, 199, 250),
+        ),
     };
     let status_key = t.status.key();
     let progress = t.progress();
     let size_text = if t.asset_size > 0 {
-        format!("{} / {}", fmt_bytes(t.downloaded_bytes), fmt_bytes(t.asset_size))
+        format!(
+            "{} / {}",
+            fmt_bytes(t.downloaded_bytes),
+            fmt_bytes(t.asset_size)
+        )
     } else {
         fmt_bytes(t.downloaded_bytes)
     };
@@ -289,21 +358,55 @@ pub fn download_to_row(t: &DownloadTaskInfo, lang_zh: bool) -> DownloadRow {
         percent_text: format!("{:.0}%", progress * 100.0).into(),
         size_text: size_text.into(),
         speed_text: fmt_speed(t.speed_bps).into(),
-        mirror_text: if t.mirror_used.is_empty() { String::new() } else { format!("镜像: {}", t.mirror_used) }.into(),
+        mirror_text: if t.mirror_used.is_empty() {
+            String::new()
+        } else {
+            format!("镜像: {}", t.mirror_used)
+        }
+        .into(),
         error_text: error_text.into(),
-        can_pause: matches!(t.status, DownloadState::Queued | DownloadState::Running | DownloadState::Verifying),
-        can_resume: matches!(t.status, DownloadState::Paused | DownloadState::Failed | DownloadState::Cancelled),
-        can_cancel: matches!(t.status, DownloadState::Queued | DownloadState::Running | DownloadState::Paused),
+        can_pause: matches!(
+            t.status,
+            DownloadState::Queued | DownloadState::Running | DownloadState::Verifying
+        ),
+        can_resume: matches!(
+            t.status,
+            DownloadState::Paused | DownloadState::Failed | DownloadState::Cancelled
+        ),
+        can_cancel: matches!(
+            t.status,
+            DownloadState::Queued | DownloadState::Running | DownloadState::Paused
+        ),
         is_completed: t.status == DownloadState::Completed,
     }
 }
 
-pub fn review_to_row(r: &Review, my_login: Option<&str>, my_vote: i32, avatars: &AvatarCache) -> ReviewRow {
-    let author_login = r.author.as_ref().map(|a| a.login.clone()).unwrap_or_else(|| "user".into());
-    let avatar_url = r.author.as_ref().map(|a| a.avatar_url.as_str()).unwrap_or("");
-    let avatar = avatars.get_cached(avatar_url).map(|p| p.to_slint()).unwrap_or_default();
-    let is_mine = my_login.map(|ml| ml.eq_ignore_ascii_case(&author_login)).unwrap_or(false);
-    let stars: String = (1..=5).map(|i| if i <= r.rating { '★' } else { '☆' }).collect();
+pub fn review_to_row(
+    r: &Review,
+    my_login: Option<&str>,
+    my_vote: i32,
+    avatars: &AvatarCache,
+) -> ReviewRow {
+    let author_login = r
+        .author
+        .as_ref()
+        .map(|a| a.login.clone())
+        .unwrap_or_else(|| "user".into());
+    let avatar_url = r
+        .author
+        .as_ref()
+        .map(|a| a.avatar_url.as_str())
+        .unwrap_or("");
+    let avatar = avatars
+        .get_cached(avatar_url)
+        .map(|p| p.to_slint())
+        .unwrap_or_default();
+    let is_mine = my_login
+        .map(|ml| ml.eq_ignore_ascii_case(&author_login))
+        .unwrap_or(false);
+    let stars: String = (1..=5)
+        .map(|i| if i <= r.rating { '★' } else { '☆' })
+        .collect();
 
     ReviewRow {
         id: r.id.clone().into(),
@@ -318,8 +421,19 @@ pub fn review_to_row(r: &Review, my_login: Option<&str>, my_vote: i32, avatars: 
         score_text: r.score.to_string().into(),
         my_vote,
         is_mine,
-        reply_text: r.reply.as_ref().map(|rp| rp.text.clone()).unwrap_or_default().into(),
-        reply_author: r.reply.as_ref().and_then(|rp| rp.author.as_ref()).map(|a| a.login.clone()).unwrap_or_default().into(),
+        reply_text: r
+            .reply
+            .as_ref()
+            .map(|rp| rp.text.clone())
+            .unwrap_or_default()
+            .into(),
+        reply_author: r
+            .reply
+            .as_ref()
+            .and_then(|rp| rp.author.as_ref())
+            .map(|a| a.login.clone())
+            .unwrap_or_default()
+            .into(),
         hidden: r.hidden,
     }
 }
@@ -360,11 +474,36 @@ pub fn mirror_row(m: &MirrorConfig, selected_id: &str) -> MirrorRow {
 
 pub fn topic_title(topic_key: &str, zh: bool) -> String {
     match topic_key {
-        "privacy" => if zh { "隐私安全专题" } else { "Privacy & Security" }.into(),
-        "media" => if zh { "影音媒体专题" } else { "Media & Music" }.into(),
-        "productivity" => if zh { "效率办公专题" } else { "Productivity" }.into(),
-        "networking" => if zh { "网络工具专题" } else { "Networking" }.into(),
-        "dev-tools" => if zh { "开发者工具专题" } else { "Developer Tools" }.into(),
+        "privacy" => if zh {
+            "隐私安全专题"
+        } else {
+            "Privacy & Security"
+        }
+        .into(),
+        "media" => if zh {
+            "影音媒体专题"
+        } else {
+            "Media & Music"
+        }
+        .into(),
+        "productivity" => if zh {
+            "效率办公专题"
+        } else {
+            "Productivity"
+        }
+        .into(),
+        "networking" => if zh {
+            "网络工具专题"
+        } else {
+            "Networking"
+        }
+        .into(),
+        "dev-tools" => if zh {
+            "开发者工具专题"
+        } else {
+            "Developer Tools"
+        }
+        .into(),
         _ => if zh { "专题精选" } else { "Topic" }.into(),
     }
 }
@@ -404,7 +543,10 @@ mod tests {
 
     #[test]
     fn key_format() {
-        assert_eq!(repo_key("github.com", "rust-lang", "rust"), "github.com|rust-lang|rust");
+        assert_eq!(
+            repo_key("github.com", "rust-lang", "rust"),
+            "github.com|rust-lang|rust"
+        );
         let _ = TopicCategory::Privacy;
     }
 }

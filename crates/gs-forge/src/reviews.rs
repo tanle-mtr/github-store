@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use gs_domain::{
-    parse_my_review_state, parse_review_summary, DomainError, DomainResult, MyReviewState, Rating, Review, ReviewsPage,
-    BACKEND_ORIGIN, Platform, USER_AGENT,
+    parse_my_review_state, parse_review_summary, DomainError, DomainResult, MyReviewState,
+    Platform, Rating, Review, ReviewsPage, BACKEND_ORIGIN, USER_AGENT,
 };
 use reqwest::Method;
 use serde_json::{json, Value};
@@ -39,7 +39,12 @@ impl ReviewsService {
         self.handle_response(resp, false).await
     }
 
-    async fn authed_req(&self, method: Method, url: &str, body: Option<Value>) -> DomainResult<(reqwest::StatusCode, Value)> {
+    async fn authed_req(
+        &self,
+        method: Method,
+        url: &str,
+        body: Option<Value>,
+    ) -> DomainResult<(reqwest::StatusCode, Value)> {
         let token = self.http.github_token().ok_or(DomainError::Unauthorized)?;
         let mut req = self
             .http
@@ -52,7 +57,10 @@ impl ReviewsService {
         if let Some(b) = body {
             req = req.json(&b);
         }
-        let resp = req.send().await.map_err(|e| DomainError::Network(e.to_string()))?;
+        let resp = req
+            .send()
+            .await
+            .map_err(|e| DomainError::Network(e.to_string()))?;
         let status = resp.status();
         if status.as_u16() == 204 {
             return Ok((status, Value::Null));
@@ -63,7 +71,10 @@ impl ReviewsService {
 
     async fn handle_response_value_only(&self, resp: reqwest::Response) -> DomainResult<Value> {
         let status = resp.status();
-        let text = resp.text().await.map_err(|e| DomainError::Network(e.to_string()))?;
+        let text = resp
+            .text()
+            .await
+            .map_err(|e| DomainError::Network(e.to_string()))?;
         let val: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
         if status.is_success() {
             return Ok(val);
@@ -73,7 +84,10 @@ impl ReviewsService {
 
     async fn handle_response(&self, resp: reqwest::Response, _auth: bool) -> DomainResult<Value> {
         let status = resp.status();
-        let text = resp.text().await.map_err(|e| DomainError::Network(e.to_string()))?;
+        let text = resp
+            .text()
+            .await
+            .map_err(|e| DomainError::Network(e.to_string()))?;
         let val: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
         if status.is_success() {
             return Ok(val);
@@ -112,18 +126,36 @@ impl ReviewsService {
         Ok(ReviewsPage {
             summary,
             reviews,
-            page: val.get("page").and_then(|p| p.as_u64()).unwrap_or(page as u64) as u32,
-            has_more: val.get("hasMore").and_then(|b| b.as_bool()).unwrap_or(false),
+            page: val
+                .get("page")
+                .and_then(|p| p.as_u64())
+                .unwrap_or(page as u64) as u32,
+            has_more: val
+                .get("hasMore")
+                .and_then(|b| b.as_bool())
+                .unwrap_or(false),
         })
     }
 
-    pub async fn summaries(&self, full_names: &[String], host: &str) -> DomainResult<BTreeMap<String, Rating>> {
+    pub async fn summaries(
+        &self,
+        full_names: &[String],
+        host: &str,
+    ) -> DomainResult<BTreeMap<String, Rating>> {
         if full_names.is_empty() {
             return Ok(BTreeMap::new());
         }
         let mut out = BTreeMap::new();
         for chunk in full_names.chunks(50) {
-            let qs: Vec<String> = chunk.iter().map(|f| format!("r={}", url::form_urlencoded::byte_serialize(f.as_bytes()).collect::<String>())).collect();
+            let qs: Vec<String> = chunk
+                .iter()
+                .map(|f| {
+                    format!(
+                        "r={}",
+                        url::form_urlencoded::byte_serialize(f.as_bytes()).collect::<String>()
+                    )
+                })
+                .collect();
             let url = format!("{}/summaries?{}&host={}", self.base(), qs.join("&"), host);
             let val = self.public_get(&url).await?;
             if let Some(map) = val.get("summaries").and_then(|s| s.as_object()) {
@@ -141,8 +173,17 @@ impl ReviewsService {
         Ok(out)
     }
 
-    pub async fn my_state(&self, owner: &str, name: &str, host: &str) -> DomainResult<MyReviewState> {
-        let url = format!("{}/repo/{owner}/{name}/mine?host={}", self.base(), urlencoding_encode(host));
+    pub async fn my_state(
+        &self,
+        owner: &str,
+        name: &str,
+        host: &str,
+    ) -> DomainResult<MyReviewState> {
+        let url = format!(
+            "{}/repo/{owner}/{name}/mine?host={}",
+            self.base(),
+            urlencoding_encode(host)
+        );
         let (status, val) = self.authed_req(Method::GET, &url, None).await?;
         if !status.is_success() {
             return Err(map_review_error(status, &val));
@@ -163,7 +204,10 @@ impl ReviewsService {
         app_label: Option<&str>,
     ) -> DomainResult<Review> {
         if text.map(|t| t.chars().count() > 2000).unwrap_or(false) {
-            return Err(DomainError::Api { code: "text_too_long".into(), message: None });
+            return Err(DomainError::Api {
+                code: "text_too_long".into(),
+                message: None,
+            });
         }
         let mut body = json!({
             "rating": rating,
@@ -178,7 +222,11 @@ impl ReviewsService {
         if let Some(a) = app_label.map(str::trim).filter(|s| !s.is_empty()) {
             body["appLabel"] = Value::from(a.chars().take(128).collect::<String>());
         }
-        let url = format!("{}/repo/{owner}/{name}?host={}", self.base(), urlencoding_encode(host));
+        let url = format!(
+            "{}/repo/{owner}/{name}?host={}",
+            self.base(),
+            urlencoding_encode(host)
+        );
         let (status, val) = self.authed_req(Method::PUT, &url, Some(body)).await?;
         if !status.is_success() {
             return Err(map_review_error(status, &val));
@@ -187,7 +235,11 @@ impl ReviewsService {
     }
 
     pub async fn delete_review(&self, owner: &str, name: &str, host: &str) -> DomainResult<()> {
-        let url = format!("{}/repo/{owner}/{name}?host={}", self.base(), urlencoding_encode(host));
+        let url = format!(
+            "{}/repo/{owner}/{name}?host={}",
+            self.base(),
+            urlencoding_encode(host)
+        );
         let (status, val) = self.authed_req(Method::DELETE, &url, None).await?;
         if status.is_success() {
             Ok(())
@@ -199,7 +251,10 @@ impl ReviewsService {
     pub async fn vote(&self, review_id: &str, value: Option<i32>) -> DomainResult<()> {
         let url = format!("{}/item/{review_id}/vote", self.base());
         let (status, val) = match value {
-            Some(v @ (1 | -1)) => self.authed_req(Method::PUT, &url, Some(json!({ "value": v }))).await?,
+            Some(v @ (1 | -1)) => {
+                self.authed_req(Method::PUT, &url, Some(json!({ "value": v })))
+                    .await?
+            }
             _ => self.authed_req(Method::DELETE, &url, None).await?,
         };
         if status.is_success() {
@@ -209,7 +264,12 @@ impl ReviewsService {
         }
     }
 
-    pub async fn report(&self, review_id: &str, reason: &str, note: Option<&str>) -> DomainResult<()> {
+    pub async fn report(
+        &self,
+        review_id: &str,
+        reason: &str,
+        note: Option<&str>,
+    ) -> DomainResult<()> {
         let url = format!("{}/item/{review_id}/report", self.base());
         let mut body = json!({ "reason": reason });
         if let Some(n) = note.map(str::trim).filter(|s| !s.is_empty()) {
@@ -223,18 +283,26 @@ impl ReviewsService {
         }
     }
 
-    pub async fn put_reply(&self, review_id: &str, text: &str) -> DomainResult<gs_domain::ReviewReply> {
+    pub async fn put_reply(
+        &self,
+        review_id: &str,
+        text: &str,
+    ) -> DomainResult<gs_domain::ReviewReply> {
         let url = format!("{}/item/{review_id}/reply", self.base());
-        let (status, val) = self.authed_req(Method::PUT, &url, Some(json!({ "text": text }))).await?;
+        let (status, val) = self
+            .authed_req(Method::PUT, &url, Some(json!({ "text": text })))
+            .await?;
         if !status.is_success() {
             return Err(map_review_error(status, &val));
         }
-        Ok(Review::from_json(&json!({"reply": val})).reply.unwrap_or(gs_domain::ReviewReply {
-            author: None,
-            text: text.to_string(),
-            created_at: None,
-            updated_at: None,
-        }))
+        Ok(Review::from_json(&json!({"reply": val}))
+            .reply
+            .unwrap_or(gs_domain::ReviewReply {
+                author: None,
+                text: text.to_string(),
+                created_at: None,
+                updated_at: None,
+            }))
     }
 
     pub async fn delete_reply(&self, review_id: &str) -> DomainResult<()> {
@@ -251,19 +319,30 @@ impl ReviewsService {
 fn map_review_error(status: reqwest::StatusCode, body: &Value) -> DomainError {
     let code = body.get("error").and_then(|e| e.as_str()).unwrap_or("");
     if code == "rate_limited" || status.as_u16() == 429 {
-        return DomainError::RateLimited { retry_after_secs: None };
+        return DomainError::RateLimited {
+            retry_after_secs: None,
+        };
     }
     match code {
-        "account_too_new" | "own_repo" | "own_review" | "banned" | "not_maintainer" | "auth_invalid" | "auth_required" => {
-            DomainError::Api { code: code.to_string(), message: None }
-        }
+        "account_too_new" | "own_repo" | "own_review" | "banned" | "not_maintainer"
+        | "auth_invalid" | "auth_required" => DomainError::Api {
+            code: code.to_string(),
+            message: None,
+        },
         _ => match status.as_u16() {
             401 => DomainError::Unauthorized,
             404 => DomainError::NotFound,
             403 => DomainError::Forbidden,
             400 | 422 => DomainError::Api {
-                code: if code.is_empty() { "invalid_request".into() } else { code.to_string() },
-                message: body.get("message").and_then(|m| m.as_str()).map(|s| s.to_string()),
+                code: if code.is_empty() {
+                    "invalid_request".into()
+                } else {
+                    code.to_string()
+                },
+                message: body
+                    .get("message")
+                    .and_then(|m| m.as_str())
+                    .map(|s| s.to_string()),
             },
             _ => DomainError::Network(format!("reviews backend HTTP {}", status.as_u16())),
         },

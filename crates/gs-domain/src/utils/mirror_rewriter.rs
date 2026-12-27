@@ -50,7 +50,12 @@ struct Decomposed {
 fn decompose(github_url: &str) -> Option<Decomposed> {
     let parsed = url::Url::parse(github_url).ok()?;
     let host = parsed.host_str()?.to_lowercase();
-    let segments: Vec<&str> = parsed.path().trim_start_matches('/').split('/').filter(|s| !s.is_empty()).collect();
+    let segments: Vec<&str> = parsed
+        .path()
+        .trim_start_matches('/')
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .collect();
     match host.as_str() {
         "raw.githubusercontent.com" => {
             if segments.len() < 4 {
@@ -109,7 +114,9 @@ pub fn mirror_probe_url(template: Option<&str>) -> String {
 /// Mirrors upstream `MirrorRewriter`: rewrites only traffic kinds supported by the mirror.
 /// When `selected` is `None` or id == "direct", returns the original URL untouched.
 pub fn rewrite_url(url: &str, mirror: Option<&MirrorConfig>) -> String {
-    let Some(m) = mirror else { return url.to_string() };
+    let Some(m) = mirror else {
+        return url.to_string();
+    };
     if m.id == "direct" || m.url_template.is_none() {
         return url.to_string();
     }
@@ -199,27 +206,47 @@ mod tests {
 
     #[test]
     fn mirror_rewrite_rules() {
-        assert!(should_rewrite("https://github.com/o/r/releases/download/v1/a.exe"));
+        assert!(should_rewrite(
+            "https://github.com/o/r/releases/download/v1/a.exe"
+        ));
         assert!(!should_rewrite("https://api.github.com/repos/o/r"));
-        assert_eq!(classify("https://github.com/o/r/releases/download/v1/a.exe"), Some(TrafficKind::ReleaseAsset));
-        assert_eq!(classify("https://raw.githubusercontent.com/o/r/main/README.md"), Some(TrafficKind::RawFile));
-        assert_eq!(classify("https://github.com/o/r/blob/main/README.md"), Some(TrafficKind::RawFile));
+        assert_eq!(
+            classify("https://github.com/o/r/releases/download/v1/a.exe"),
+            Some(TrafficKind::ReleaseAsset)
+        );
+        assert_eq!(
+            classify("https://raw.githubusercontent.com/o/r/main/README.md"),
+            Some(TrafficKind::RawFile)
+        );
+        assert_eq!(
+            classify("https://github.com/o/r/blob/main/README.md"),
+            Some(TrafficKind::RawFile)
+        );
 
         let mirrors = bundled_mirrors();
         let jsdelivr = &mirrors[1];
         // jsdelivr is RAW_FILE_ONLY so release assets are NOT rewritten to it
         assert_eq!(
-            rewrite_url("https://github.com/o/r/releases/download/v1/a.exe", Some(jsdelivr)),
+            rewrite_url(
+                "https://github.com/o/r/releases/download/v1/a.exe",
+                Some(jsdelivr)
+            ),
             "https://github.com/o/r/releases/download/v1/a.exe"
         );
         assert_eq!(
-            rewrite_url("https://raw.githubusercontent.com/o/r/main/README.md", Some(jsdelivr)),
+            rewrite_url(
+                "https://raw.githubusercontent.com/o/r/main/README.md",
+                Some(jsdelivr)
+            ),
             "https://fastly.jsdelivr.net/gh/o/r@main/README.md"
         );
 
         let ghfast = &mirrors[2];
         assert_eq!(
-            rewrite_url("https://github.com/o/r/releases/download/v1/a.exe", Some(ghfast)),
+            rewrite_url(
+                "https://github.com/o/r/releases/download/v1/a.exe",
+                Some(ghfast)
+            ),
             "https://ghfast.top/https://github.com/o/r/releases/download/v1/a.exe"
         );
     }

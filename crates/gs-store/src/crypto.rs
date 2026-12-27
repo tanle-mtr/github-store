@@ -53,8 +53,12 @@ impl SecretsVault {
         let salt = self.load_or_create_salt()?;
         let machine = format!(
             "{}|{}|{}",
-            std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default(),
-            std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")).unwrap_or_default(),
+            std::env::var("USERNAME")
+                .or_else(|_| std::env::var("USER"))
+                .unwrap_or_default(),
+            std::env::var("COMPUTERNAME")
+                .or_else(|_| std::env::var("HOSTNAME"))
+                .unwrap_or_default(),
             hex::encode(salt)
         );
         let digest = Sha256::digest(machine.as_bytes());

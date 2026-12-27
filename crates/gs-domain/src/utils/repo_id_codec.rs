@@ -36,9 +36,16 @@ impl RepoIdCodec {
         if !Self::is_foreign_source(repo_id) {
             return None;
         }
-        let after_scheme = repo_url.split_once("://").map(|(_, r)| r).unwrap_or(repo_url);
+        let after_scheme = repo_url
+            .split_once("://")
+            .map(|(_, r)| r)
+            .unwrap_or(repo_url);
         let host = after_scheme.split('/').next().unwrap_or("").to_lowercase();
-        if host.is_empty() { None } else { Some(host) }
+        if host.is_empty() {
+            None
+        } else {
+            Some(host)
+        }
     }
 }
 
@@ -59,7 +66,10 @@ mod tests {
         let b = RepoIdCodec::encode(Some("CodeBerg.Org"), 123456);
         assert_eq!(a, b);
         assert!(a < 0);
-        assert_eq!(RepoIdCodec::source_host_of(a, "https://Codeberg.org/owner/repo"), Some("codeberg.org".into()));
+        assert_eq!(
+            RepoIdCodec::source_host_of(a, "https://Codeberg.org/owner/repo"),
+            Some("codeberg.org".into())
+        );
         assert_ne!(a, RepoIdCodec::encode(Some("codeberg.org"), 123457));
         assert_ne!(a, RepoIdCodec::encode(Some("git.disroot.org"), 123456));
     }

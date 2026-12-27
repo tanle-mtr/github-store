@@ -1,9 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use gs_domain::{
-    DomainError, DomainResult, Release, ReleaseAsset, RepoSummary, UserProfile,
-};
+use gs_domain::{DomainError, DomainResult, Release, ReleaseAsset, RepoSummary, UserProfile};
 use serde_json::Value;
 
 use crate::http::{api_base_for_host, decode_base64_clean, normalize_host_key, HttpContext};
@@ -30,13 +28,24 @@ impl ForgejoClient {
         format!("{}{}", self.base_url, path)
     }
 
-    pub async fn search_repos(&self, query: &str, page: u32, limit: u32) -> DomainResult<(Vec<RepoSummary>, bool)> {
+    pub async fn search_repos(
+        &self,
+        query: &str,
+        page: u32,
+        limit: u32,
+    ) -> DomainResult<(Vec<RepoSummary>, bool)> {
         let q = urlencoding_encode(query);
-        let url = format!("{}/repos/search?q={}&page={page}&limit={limit}", self.base_url, q);
+        let url = format!(
+            "{}/repos/search?q={}&page={page}&limit={limit}",
+            self.base_url, q
+        );
         let val = self.http.get_json(&url, true).await?;
         let items = extract_forgejo_list(&val);
         let has_more = items.len() as u32 >= limit;
-        let repos = items.iter().map(|v| RepoSummary::from_github_json(v, &self.host)).collect();
+        let repos = items
+            .iter()
+            .map(|v| RepoSummary::from_github_json(v, &self.host))
+            .collect();
         Ok((repos, has_more))
     }
 
@@ -46,17 +55,31 @@ impl ForgejoClient {
         Ok(RepoSummary::from_github_json(&val, &self.host))
     }
 
-    pub async fn releases(&self, owner: &str, repo: &str, page: u32, limit: u32) -> DomainResult<Vec<Release>> {
-        let url = self.api_url(&format!("/repos/{owner}/{repo}/releases?page={page}&limit={limit}"));
+    pub async fn releases(
+        &self,
+        owner: &str,
+        repo: &str,
+        page: u32,
+        limit: u32,
+    ) -> DomainResult<Vec<Release>> {
+        let url = self.api_url(&format!(
+            "/repos/{owner}/{repo}/releases?page={page}&limit={limit}"
+        ));
         let val = self.http.get_json(&url, true).await?;
-        let arr = val.as_array().cloned().or_else(|| val.get("data").and_then(|d| d.as_array()).cloned()).unwrap_or_default();
+        let arr = val
+            .as_array()
+            .cloned()
+            .or_else(|| val.get("data").and_then(|d| d.as_array()).cloned())
+            .unwrap_or_default();
         Ok(arr.iter().map(Release::from_json).collect())
     }
 
     /// Upstream note: Forgejo has no `/readme` endpoint -> `/contents/README.md?ref={branch}`,
     /// falling back to scanning `/contents` for a readme file, then raw download_url.
     pub async fn readme(&self, owner: &str, repo: &str, branch: &str) -> DomainResult<String> {
-        let url = self.api_url(&format!("/repos/{owner}/{repo}/contents/README.md?ref={branch}"));
+        let url = self.api_url(&format!(
+            "/repos/{owner}/{repo}/contents/README.md?ref={branch}"
+        ));
         match self.http.get_json(&url, true).await {
             Ok(val) => {
                 if let Some(text) = self.read_content_value(&val).await? {
@@ -70,7 +93,11 @@ impl ForgejoClient {
         if let Ok(list_val) = self.http.get_json(&list_url, true).await {
             if let Some(items) = extract_array_opt(&list_val) {
                 for entry in &items {
-                    let name = entry.get("name").and_then(|n| n.as_str()).unwrap_or("").to_lowercase();
+                    let name = entry
+                        .get("name")
+                        .and_then(|n| n.as_str())
+                        .unwrap_or("")
+                        .to_lowercase();
                     if name.starts_with("readme") {
                         if let Some(text) = self.read_content_value(entry).await? {
                             return Ok(text);
@@ -94,7 +121,10 @@ impl ForgejoClient {
 
     async fn read_content_value(&self, val: &Value) -> DomainResult<Option<String>> {
         if let Some(content) = val.get("content").and_then(|c| c.as_str()) {
-            let enc = val.get("encoding").and_then(|e| e.as_str()).unwrap_or("base64");
+            let enc = val
+                .get("encoding")
+                .and_then(|e| e.as_str())
+                .unwrap_or("base64");
             if enc.eq_ignore_ascii_case("base64") {
                 let bytes = decode_base64_clean(content)?;
                 return Ok(Some(String::from_utf8_lossy(&bytes).to_string()));
@@ -102,9 +132,17 @@ impl ForgejoClient {
             return Ok(Some(content.to_string()));
         }
         if let Some(dl) = val.get("download_url").and_then(|u| u.as_str()) {
-            let resp = self.http.request(reqwest::Method::GET, dl, true).send().await.map_err(|e| DomainError::Network(e.to_string()))?;
+            let resp = self
+                .http
+                .request(reqwest::Method::GET, dl, true)
+                .send()
+                .await
+                .map_err(|e| DomainError::Network(e.to_string()))?;
             if resp.status().is_success() {
-                let text = resp.text().await.map_err(|e| DomainError::Network(e.to_string()))?;
+                let text = resp
+                    .text()
+                    .await
+                    .map_err(|e| DomainError::Network(e.to_string()))?;
                 return Ok(Some(text));
             }
         }
@@ -122,11 +160,21 @@ impl ForgejoClient {
         Ok(UserProfile::from_github_json(&v))
     }
 
-    pub async fn user_repos(&self, username: &str, page: u32, limit: u32) -> DomainResult<Vec<RepoSummary>> {
-        let url = self.api_url(&format!("/users/{username}/repos?page={page}&limit={limit}"));
+    pub async fn user_repos(
+        &self,
+        username: &str,
+        page: u32,
+        limit: u32,
+    ) -> DomainResult<Vec<RepoSummary>> {
+        let url = self.api_url(&format!(
+            "/users/{username}/repos?page={page}&limit={limit}"
+        ));
         let val = self.http.get_json(&url, true).await?;
         let items = extract_forgejo_list(&val);
-        Ok(items.iter().map(|v| RepoSummary::from_github_json(v, &self.host)).collect())
+        Ok(items
+            .iter()
+            .map(|v| RepoSummary::from_github_json(v, &self.host))
+            .collect())
     }
 
     pub async fn validate_token(&self) -> DomainResult<String> {
@@ -139,13 +187,20 @@ impl ForgejoClient {
             .ok_or_else(|| DomainError::Parse("missing login in user response".into()))
     }
 
-    pub fn find_checksum_for_asset(&self, assets: &[ReleaseAsset], target: &ReleaseAsset) -> Option<ReleaseAsset> {
+    pub fn find_checksum_for_asset(
+        &self,
+        assets: &[ReleaseAsset],
+        target: &ReleaseAsset,
+    ) -> Option<ReleaseAsset> {
         let lower = target.name.to_lowercase();
         let sha256_candidates: Vec<&ReleaseAsset> = assets
             .iter()
             .filter(|a| {
                 let n = a.name.to_lowercase();
-                n == format!("{lower}.sha256") || n == "checksums.txt" || n == "sha256sums.txt" || n == "sha256sums"
+                n == format!("{lower}.sha256")
+                    || n == "checksums.txt"
+                    || n == "sha256sums.txt"
+                    || n == "sha256sums"
             })
             .collect();
         sha256_candidates.into_iter().next().cloned()

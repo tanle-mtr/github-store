@@ -21,7 +21,11 @@ const DEVICE_VARIANT_DEFAULT: i32 = 1;
 const DEVICE_VARIANT_LEANBACK: i32 = 0;
 
 fn boundary(tokens: &[&str]) -> Regex {
-    Regex::new(&format!(r"(^|[^a-z0-9])({})([^a-z0-9]|$)", tokens.join("|"))).unwrap()
+    Regex::new(&format!(
+        r"(^|[^a-z0-9])({})([^a-z0-9]|$)",
+        tokens.join("|")
+    ))
+    .unwrap()
 }
 
 fn debug_re() -> &'static Regex {
@@ -34,7 +38,9 @@ fn unstable_re() -> &'static Regex {
 }
 fn prerelease_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r"(^|[^a-z0-9])(alpha|beta|rc|preview|pre)[-_.]?\d*([^a-z0-9]|$)").unwrap())
+    R.get_or_init(|| {
+        Regex::new(r"(^|[^a-z0-9])(alpha|beta|rc|preview|pre)[-_.]?\d*([^a-z0-9]|$)").unwrap()
+    })
 }
 fn mobile_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
@@ -95,14 +101,22 @@ pub fn extension_rank(asset_name: &str, extension_priority: &[String]) -> i32 {
         return 0;
     }
     let name = asset_name.to_lowercase();
-    match extension_priority.iter().position(|ext| name.ends_with(&ext.to_lowercase())) {
+    match extension_priority
+        .iter()
+        .position(|ext| name.ends_with(&ext.to_lowercase()))
+    {
         Some(idx) => (extension_priority.len() - idx) as i32,
         None => -1,
     }
 }
 
 /// Comparator matching upstream `AssetSelector.comparator`: higher rank sorts first.
-pub fn compare_assets(a: &ReleaseAsset, b: &ReleaseAsset, device_arch: Arch, ext_priority: &[String]) -> Ordering {
+pub fn compare_assets(
+    a: &ReleaseAsset,
+    b: &ReleaseAsset,
+    device_arch: Arch,
+    ext_priority: &[String],
+) -> Ordering {
     extension_rank(&b.name, ext_priority)
         .cmp(&extension_rank(&a.name, ext_priority))
         .then_with(|| flavor_rank(&b.name).cmp(&flavor_rank(&a.name)))
@@ -127,7 +141,9 @@ pub fn choose<'a>(
     device_arch: Arch,
     ext_priority: &[String],
 ) -> Option<&'a ReleaseAsset> {
-    sorted_best(assets, device_arch, ext_priority).into_iter().next()
+    sorted_best(assets, device_arch, ext_priority)
+        .into_iter()
+        .next()
 }
 
 pub fn choose_for_platform<'a>(
@@ -181,7 +197,10 @@ mod tests {
 
     #[test]
     fn prefers_exact_arm64_over_universal() {
-        let assets = vec![asset("app-universal.apk", 200), asset("app-arm64-v8a.apk", 100)];
+        let assets = vec![
+            asset("app-universal.apk", 200),
+            asset("app-arm64-v8a.apk", 100),
+        ];
         let picked = choose_for_platform(&assets, Platform::Android, Arch::Aarch64).unwrap();
         assert_eq!(picked.name, "app-arm64-v8a.apk");
     }

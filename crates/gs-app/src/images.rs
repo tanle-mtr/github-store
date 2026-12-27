@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use gs_forge::HttpContext;
-use slint::{Image, SharedPixelBuffer, Rgba8Pixel};
+use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
 /// Thread-safe pixel container (`Send + Sync`, O(1) reference-counted clone).
 /// Convert to `slint::Image` ONLY on the UI thread via `to_slint()`.
@@ -20,7 +20,8 @@ impl PixelImage {
         if self.width == 0 || self.height == 0 || self.bytes.is_empty() {
             return Image::default();
         }
-        let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&self.bytes, self.width, self.height);
+        let buf =
+            SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&self.bytes, self.width, self.height);
         Image::from_rgba8(buf)
     }
 }
@@ -71,13 +72,22 @@ impl AvatarCache {
         if url.is_empty() {
             return None;
         }
-        if let Some(img) = self.memory.lock().unwrap_or_else(|e| e.into_inner()).get(url).cloned() {
+        if let Some(img) = self
+            .memory
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(url)
+            .cloned()
+        {
             return Some(img);
         }
         let p = self.disk_path(url);
         if let Ok(bytes) = std::fs::read(&p) {
             if let Some(img) = decode_to_pixel_image(&bytes, 192) {
-                self.memory.lock().unwrap_or_else(|e| e.into_inner()).insert(url.to_string(), img.clone());
+                self.memory
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(url.to_string(), img.clone());
                 return Some(img);
             }
         }
@@ -121,7 +131,11 @@ impl AvatarCache {
                     return None;
                 }
                 let disk_bytes = bytes_vec_for_disk(&bytes);
-                tokio::task::spawn_blocking(move || decode_to_pixel_image(&bytes, 192)).await.ok().flatten().map(|px| (disk_bytes, px))
+                tokio::task::spawn_blocking(move || decode_to_pixel_image(&bytes, 192))
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|px| (disk_bytes, px))
             })
             .await
             .ok()
@@ -134,7 +148,10 @@ impl AvatarCache {
             };
 
             if let Some((raw, px)) = result {
-                this.memory.lock().unwrap_or_else(|e| e.into_inner()).insert(url_owned.clone(), px.clone());
+                this.memory
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(url_owned.clone(), px.clone());
                 let _ = tokio::task::spawn_blocking(move || {
                     let _ = std::fs::write(disk_path, raw);
                 })

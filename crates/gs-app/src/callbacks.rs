@@ -6,6 +6,12 @@ use crate::AppWindow;
 
 pub fn attach_all_callbacks(ui: &AppWindow, c: &Controller) {
     {
+        let cc = c.clone();
+        ui.on_self_update_action(move |act| {
+            cc.handle_self_update_action(act.as_str());
+        });
+    }
+    {
         let w = ui.as_weak();
         let cc = c.clone();
         ui.on_navigate_page(move |page| {
@@ -65,11 +71,27 @@ pub fn attach_all_callbacks(ui: &AppWindow, c: &Controller) {
                     ui.set_show_details(false);
                     ui.set_search_query(query.clone().into());
                     update_page_title(&ui, 1, cc.state_guard().is_zh());
-                    (ui.get_search_sort_idx(), ui.get_search_platform_filter().to_string(), ui.get_search_source_idx(), ui.get_search_custom_host().to_string())
+                    (
+                        ui.get_search_sort_idx(),
+                        ui.get_search_platform_filter().to_string(),
+                        ui.get_search_source_idx(),
+                        ui.get_search_custom_host().to_string(),
+                    )
                 } else {
-                    (ui.get_search_sort_idx(), ui.get_search_platform_filter().to_string(), ui.get_search_source_idx(), ui.get_search_custom_host().to_string())
+                    (
+                        ui.get_search_sort_idx(),
+                        ui.get_search_platform_filter().to_string(),
+                        ui.get_search_source_idx(),
+                        ui.get_search_custom_host().to_string(),
+                    )
                 };
-                let params = SearchParams { query, sort_idx, platform_filter, source_idx, custom_host };
+                let params = SearchParams {
+                    query,
+                    sort_idx,
+                    platform_filter,
+                    source_idx,
+                    custom_host,
+                };
                 cc.bg(move |c| async move {
                     c.do_search_async(params, 1, false).await;
                 });
@@ -119,7 +141,15 @@ pub fn attach_all_callbacks(ui: &AppWindow, c: &Controller) {
                 let plat = ui.get_home_platform_filter().to_string();
                 cc.bg(move |c| async move {
                     match page {
-                        0 => c.load_home_async(plat).await,
+                        0 => {
+                            let is_zh = { c.state_guard().is_zh() };
+                            c.load_home_async(plat).await;
+                            c.toast_pair(
+                                "发现页已刷新：已更新为你筛选的系统专属应用（自动去除重复）",
+                                "Discover refreshed: fresh non-duplicate picks for your filter",
+                            );
+                            let _ = is_zh;
+                        }
                         2 => {
                             c.check_all_updates_async().await;
                         }
@@ -146,7 +176,14 @@ pub fn attach_all_callbacks(ui: &AppWindow, c: &Controller) {
         });
     }
 
-    ui.on_dismiss_announcement(move || {});
+    {
+        let w = ui.as_weak();
+        ui.on_dismiss_announcement(move || {
+            if let Some(ui) = w.upgrade() {
+                ui.set_home_show_ann(false);
+            }
+        });
+    }
 
     {
         let w = ui.as_weak();
@@ -204,7 +241,10 @@ pub fn attach_all_callbacks(ui: &AppWindow, c: &Controller) {
                     for id in ids {
                         c.update_installed_app(id);
                     }
-                    c.toast_pair("已启动全部可更新应用的下载", "Started downloading all updates");
+                    c.toast_pair(
+                        "已启动全部可更新应用的下载",
+                        "Started downloading all updates",
+                    );
                 });
             }
         });
@@ -302,7 +342,8 @@ pub fn attach_all_callbacks(ui: &AppWindow, c: &Controller) {
             cc.ui_run(move |ui, ctrl| {
                 ui.set_confirm_title("删除合集".into());
                 ui.set_confirm_message("确定删除该合集吗？（不会删除收藏夹中的仓库）".into());
-                ctrl.state_guard().pending_confirm = Some(("delete-collection".into(), id_s.clone()));
+                ctrl.state_guard().pending_confirm =
+                    Some(("delete-collection".into(), id_s.clone()));
                 ui.set_show_confirm_dialog(true);
             });
         });
@@ -334,7 +375,14 @@ pub fn attach_all_callbacks(ui: &AppWindow, c: &Controller) {
                         let _ = c.inner.db.add_favourite(r, "").await;
                     }
                     let n = repos.len();
-                    let fav_keys: std::collections::HashSet<String> = c.inner.db.favourite_keys().await.unwrap_or_default().into_iter().collect();
+                    let fav_keys: std::collections::HashSet<String> = c
+                        .inner
+                        .db
+                        .favourite_keys()
+                        .await
+                        .unwrap_or_default()
+                        .into_iter()
+                        .collect();
                     let fav_items = c.inner.db.list_favourites(None).await.unwrap_or_default();
                     c.do_fav_tab_async(0).await;
                     c.ui_run(move |ui, ctrl| {
@@ -343,7 +391,10 @@ pub fn attach_all_callbacks(ui: &AppWindow, c: &Controller) {
                         st.fav_items = fav_items;
                         st.push_all_repo_models(ui, &ctrl.inner.avatars);
                     });
-                    c.toast_pair(&format!("已将 {n} 个 Starred 仓库加入收藏夹"), &format!("Added {n} starred repos to favourites"));
+                    c.toast_pair(
+                        &format!("已将 {n} 个 Starred 仓库加入收藏夹"),
+                        &format!("Added {n} starred repos to favourites"),
+                    );
                 });
             }
         });
@@ -387,7 +438,12 @@ pub fn attach_all_callbacks(ui: &AppWindow, c: &Controller) {
             cc.bg(|c| async move {
                 let tasks = c.inner.downloads.list_tasks().await;
                 for t in tasks {
-                    if matches!(t.status, gs_domain::DownloadState::Paused | gs_domain::DownloadState::Failed | gs_domain::DownloadState::Queued) {
+                    if matches!(
+                        t.status,
+                        gs_domain::DownloadState::Paused
+                            | gs_domain::DownloadState::Failed
+                            | gs_domain::DownloadState::Queued
+                    ) {
                         c.inner.downloads.clone().resume(&t.id).await;
                     }
                 }
@@ -451,7 +507,10 @@ pub fn attach_all_callbacks(ui: &AppWindow, c: &Controller) {
         let w = ui.as_weak();
         let cc = c.clone();
         ui.on_pick_download_dir(move || {
-            let start = w.upgrade().map(|ui| ui.get_settings_download_dir().to_string()).unwrap_or_default();
+            let start = w
+                .upgrade()
+                .map(|ui| ui.get_settings_download_dir().to_string())
+                .unwrap_or_default();
             cc.bg(move |c| async move {
                 match gs_install::picker::pick_folder(Some(&start)).await {
                     Ok(Some(dir)) => {
@@ -492,7 +551,15 @@ pub fn attach_all_callbacks(ui: &AppWindow, c: &Controller) {
                 }
                 let t = c.state_guard().tweaks.clone();
                 let _ = c.inner.db.save_tweaks(&t).await;
-                c.inner.downloads.update_config(t.concurrent_downloads, t.connections_per_download, &t.mirror_id, t.verify_sha256).await;
+                c.inner
+                    .downloads
+                    .update_config(
+                        t.concurrent_downloads,
+                        t.connections_per_download,
+                        &t.mirror_id,
+                        t.verify_sha256,
+                    )
+                    .await;
                 c.ui_run(move |ui, _| ui.set_settings_mirror_id(id_s.into()));
                 c.push_mirror_rows_async().await;
                 c.toast_pair("下载镜像偏好已保存", "Download mirror preference saved");
@@ -543,7 +610,9 @@ pub fn attach_all_callbacks(ui: &AppWindow, c: &Controller) {
         ui.on_logout(move || {
             cc.ui_run(|ui, ctrl| {
                 ui.set_confirm_title("退出 GitHub 登录".into());
-                ui.set_confirm_message("确定退出当前 GitHub 账号吗？本地加密的 Token 将被删除。".into());
+                ui.set_confirm_message(
+                    "确定退出当前 GitHub 账号吗？本地加密的 Token 将被删除。".into(),
+                );
                 ctrl.state_guard().pending_confirm = Some(("logout".into(), String::new()));
                 ui.set_show_confirm_dialog(true);
             });

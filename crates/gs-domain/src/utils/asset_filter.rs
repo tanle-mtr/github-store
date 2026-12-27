@@ -43,7 +43,10 @@ mod tests {
         assert!(AssetFilter::parse(Some("   ")).is_none());
         assert!(AssetFilter::parse(Some("[")).is_none());
         let f = AssetFilter::parse(Some("win.*x64")).unwrap();
-        assert!(f.matches("App-WIN-amd64-x64.exe".to_lowercase().as_str()) == false || f.matches("App-win-x64.exe"));
+        assert!(
+            f.matches("App-WIN-amd64-x64.exe".to_lowercase().as_str()) == false
+                || f.matches("App-win-x64.exe")
+        );
         assert!(f.matches("APP-WIN-FOO-X64.exe"));
         let s = AssetFilter::suggest_from_asset_name("Thunderbird-115.0.exe").unwrap();
         assert_eq!(s, "^Thunderbird\\-");

@@ -20,7 +20,14 @@ fn pick_folder_blocking(start: &str) -> DomainResult<Option<String>> {
             "Add-Type -AssemblyName System.Windows.Forms | Out-Null; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = 'Select download folder'; if ('{start_escaped}' -ne '') {{ $d.SelectedPath = '{start_escaped}' }}; if ($d.ShowDialog() -eq 'OK') {{ Write-Output $d.SelectedPath }}"
         );
         let out = Command::new("powershell")
-            .args(["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-Command", &script])
+            .args([
+                "-NoProfile",
+                "-STA",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                &script,
+            ])
             .output()
             .map_err(|e| DomainError::InstallFailed(e.to_string()))?;
         if out.status.success() {
@@ -34,23 +41,40 @@ fn pick_folder_blocking(start: &str) -> DomainResult<Option<String>> {
     {
         let script = format!(
             "POSIX path of (choose folder with prompt \"Select download folder\"{})",
-            if start.is_empty() { String::new() } else { format!(" default location POSIX file \"{}\"", start.replace('"', "\\\"")) }
+            if start.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    " default location POSIX file \"{}\"",
+                    start.replace('"', "\\\"")
+                )
+            }
         );
         let out = Command::new("osascript")
             .args(["-e", &script])
             .output()
             .map_err(|e| DomainError::InstallFailed(e.to_string()))?;
         if out.status.success() {
-            let s = String::from_utf8_lossy(&out.stdout).trim().trim_end_matches('/').to_string();
+            let s = String::from_utf8_lossy(&out.stdout)
+                .trim()
+                .trim_end_matches('/')
+                .to_string();
             return Ok(if s.is_empty() { None } else { Some(s) });
         }
         return Ok(None);
     }
 
-    #[cfg(all(not(target_os = "windows"), not(target_os = "macos"), not(target_os = "android")))]
+    #[cfg(all(
+        not(target_os = "windows"),
+        not(target_os = "macos"),
+        not(target_os = "android")
+    ))]
     {
         for (prog, args) in [
-            ("zenity", vec!["--file-selection", "--directory", "--title=Select folder"]),
+            (
+                "zenity",
+                vec!["--file-selection", "--directory", "--title=Select folder"],
+            ),
             ("kdialog", vec!["--getexistingdirectory"]),
         ] {
             let mut cmd = Command::new(prog);

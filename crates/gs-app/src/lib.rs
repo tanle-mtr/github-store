@@ -7,6 +7,7 @@ pub mod format;
 pub mod images;
 pub mod markdown;
 pub mod models_map;
+pub mod self_update;
 pub mod smoke;
 pub mod strings_gen;
 pub mod theme;
@@ -39,7 +40,12 @@ impl log::Log for TeeLogger {
         if !self.enabled(record.metadata()) {
             return;
         }
-        let line = format!("{} [{}] {}\n", chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f"), record.level(), record.args());
+        let line = format!(
+            "{} [{}] {}\n",
+            chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f"),
+            record.level(),
+            record.args()
+        );
         if let Ok(mut f) = self.file.lock() {
             let _ = f.write_all(line.as_bytes());
             let _ = f.flush();
@@ -66,15 +72,24 @@ fn log_dir() -> PathBuf {
 fn init_logging() {
     let dir = log_dir();
     let session_path = dir.join("session.log");
-    if let Ok(file) = OpenOptions::new().create(true).append(true).open(&session_path) {
-        let logger = Box::new(TeeLogger { file: Mutex::new(file) });
+    if let Ok(file) = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&session_path)
+    {
+        let logger = Box::new(TeeLogger {
+            file: Mutex::new(file),
+        });
         if log::set_boxed_logger(logger).is_ok() {
             log::set_max_level(log::LevelFilter::Info);
         }
     }
     std::panic::set_hook(Box::new(|info| {
         let dir = log_dir();
-        let path = dir.join(format!("crash-{}.log", chrono::Local::now().format("%Y%m%d-%H%M%S")));
+        let path = dir.join(format!(
+            "crash-{}.log",
+            chrono::Local::now().format("%Y%m%d-%H%M%S")
+        ));
         let msg = format!("PANIC: {info}\n");
         let _ = std::fs::write(&path, &msg);
         log::error!("{msg}");
@@ -170,7 +185,10 @@ fn run_gui(rt: Arc<tokio::runtime::Runtime>, is_android: bool) {
         .map(|w| w[1].clone())
         .or_else(|| {
             // If user invoked via protocol without explicit flag but first arg is githubstore://
-            args.iter().skip(1).find(|a| a.starts_with("githubstore://")).cloned()
+            args.iter()
+                .skip(1)
+                .find(|a| a.starts_with("githubstore://"))
+                .cloned()
         });
 
     let ui = match AppWindow::new() {
@@ -206,7 +224,10 @@ fn run_gui(rt: Arc<tokio::runtime::Runtime>, is_android: bool) {
         tweaks.backend_enabled,
     );
     {
-        let mut extra = http.extra_forge_hosts.write().unwrap_or_else(|e| e.into_inner());
+        let mut extra = http
+            .extra_forge_hosts
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         *extra = tweaks.preferred_forge_hosts.clone();
     }
 
@@ -251,6 +272,10 @@ fn run_gui(rt: Arc<tokio::runtime::Runtime>, is_android: bool) {
         if let Some(px) = crate::images::decode_to_pixel_image(QR_PNG, 720) {
             ui.global::<Images>().set_donate_qr(px.to_slint());
         }
+        static APP_ICON_PNG: &[u8] = include_bytes!("../ui/assets/app_icon.png");
+        if let Some(px) = crate::images::decode_to_pixel_image(APP_ICON_PNG, 256) {
+            ui.global::<Images>().set_app_icon(px.to_slint());
+        }
     }
 
     callbacks::attach_all_callbacks(&ui, &ctrl);
@@ -268,14 +293,29 @@ fn run_gui(rt: Arc<tokio::runtime::Runtime>, is_android: bool) {
             loop {
                 interval.tick().await;
                 let tasks = downloads_ref.list_tasks().await;
-                let sig: String = tasks.iter().map(|t| format!("{}:{:?}:{}:{:?}", t.id, t.status, t.downloaded_bytes, t.error)).collect::<Vec<_>>().join("|");
+                let sig: String = tasks
+                    .iter()
+                    .map(|t| {
+                        format!(
+                            "{}:{:?}:{}:{:?}",
+                            t.id, t.status, t.downloaded_bytes, t.error
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("|");
                 if sig != last_sig {
                     // Detect fresh completions (not auto-installing ones) to notify user
                     for t in &tasks {
                         if t.status == gs_domain::DownloadState::Completed {
                             if let Some(prev) = prev_states.get(&t.id) {
-                                if *prev != gs_domain::DownloadState::Completed && *prev != gs_domain::DownloadState::Verifying && !t.install_on_complete {
-                                    c.toast_pair(&format!("下载完成：{}", t.asset_name), &format!("Download complete: {}", t.asset_name));
+                                if *prev != gs_domain::DownloadState::Completed
+                                    && *prev != gs_domain::DownloadState::Verifying
+                                    && !t.install_on_complete
+                                {
+                                    c.toast_pair(
+                                        &format!("下载完成：{}", t.asset_name),
+                                        &format!("Download complete: {}", t.asset_name),
+                                    );
                                 }
                             }
                         }

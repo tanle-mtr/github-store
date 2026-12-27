@@ -69,7 +69,11 @@ impl PartsManifest {
         let per = total_size / effective;
         let mut start = 0u64;
         for i in 0..effective {
-            let end = if i == effective - 1 { total_size - 1 } else { start + per - 1 };
+            let end = if i == effective - 1 {
+                total_size - 1
+            } else {
+                start + per - 1
+            };
             chunks.push(ChunkRange {
                 start,
                 end,

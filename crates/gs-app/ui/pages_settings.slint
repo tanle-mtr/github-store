@@ -20,6 +20,8 @@ export component SettingsPage inherits Rectangle {
     in-out property <string> libre-url: "";
     in-out property <string> my-email: "";
     in property <string> translate-target: "";
+    in property <string> self-update-status: "";
+    in property <string> app-current-version: "";
 
     in property <[MirrorRow]> mirrors: [];
     in-out property <string> mirror-id: "auto";
@@ -43,6 +45,7 @@ export component SettingsPage inherits Rectangle {
     in property <string> rate-limit-info: "";
 
     callback setting-changed(string);
+    callback self-update-action(string);
     callback pick-download-dir();
     callback open-download-dir();
     callback select-mirror(string);
@@ -371,9 +374,30 @@ export component SettingsPage inherits Rectangle {
                                 alignment: start;
                                 spacing: 8px;
                                 AppButton { label: Strings.view_donate; icon-name: "gift"; small: true; variant: 0; clicked => { root.open-donate(); } }
-                                AppButton { label: Strings.visit_repo; icon-name: "external"; small: true; variant: 2; clicked => { root.open-url("https://github.com/komi-store/komi-store"); } }
+                                AppButton { label: Strings.visit_repo; icon-name: "external"; small: true; variant: 2; clicked => { root.open-url("https://github.com/tanle-mtr/github-store"); } }
                             }
                         }
+                    }
+                }
+            }
+
+            // App self-update card
+            Rectangle {
+                border-radius: Theme.r-lg;
+                background: Theme.card;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Text { text: Strings.app_update_title; font-size: 16px; font-weight: 700; color: Theme.text; }
+                    Text { text: Strings.self_update_desc; font-size: 12.5px; color: Theme.muted; wrap: word-wrap; }
+                    Text { text: root.self-update-status != "" ? root.self-update-status : ("v" + root.app-current-version); font-size: 12.5px; color: Theme.primary; font-weight: 600; wrap: word-wrap; }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        AppButton { label: Strings.check_app_update; icon-name: "refresh"; small: true; variant: 1; clicked => { root.self-update-action("check"); } }
+                        AppButton { label: Strings.view_release_page; small: true; variant: 2; clicked => { root.self-update-action("open-page"); } }
                     }
                 }
             }

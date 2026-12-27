@@ -22,11 +22,16 @@ const KNOWN_FORGEJO_HOSTS: &[&str] = &["codeberg.org", "git.disroot.org", "gitea
 
 fn url_regex() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r"(?i)^(?:https?://)?([^/\s:]+(?:\:\d+)?)/([^/\s?#]+)/([^/\s?#]+)(?:[/?#].*)?$").unwrap())
+    R.get_or_init(|| {
+        Regex::new(r"(?i)^(?:https?://)?([^/\s:]+(?:\:\d+)?)/([^/\s?#]+)/([^/\s?#]+)(?:[/?#].*)?$")
+            .unwrap()
+    })
 }
 
 fn strip_git_suffix(name: &str) -> &str {
-    name.strip_suffix(".git").or_else(|| name.strip_suffix(".GIT")).unwrap_or(name)
+    name.strip_suffix(".git")
+        .or_else(|| name.strip_suffix(".GIT"))
+        .unwrap_or(name)
 }
 
 fn looks_like_forgejo_host(host: &str) -> bool {
@@ -71,19 +76,34 @@ pub fn parse(raw_url: &str, additional_forgejo_hosts: &[String]) -> Option<Repos
             if host_part.contains('.') || host_part == "localhost" {
                 let segs: Vec<&str> = path_part.trim_matches('/').split('/').collect();
                 if segs.len() >= 2 {
-                    return build_ref(host_part, segs[segs.len() - 2], strip_git_suffix(segs[segs.len() - 1]), additional_forgejo_hosts);
+                    return build_ref(
+                        host_part,
+                        segs[segs.len() - 2],
+                        strip_git_suffix(segs[segs.len() - 1]),
+                        additional_forgejo_hosts,
+                    );
                 }
             }
         }
         let segs: Vec<&str> = trimmed.split('/').collect();
         if segs.len() == 2 && !segs[0].contains('.') {
-            return build_ref("github.com", segs[0], strip_git_suffix(segs[1]), additional_forgejo_hosts);
+            return build_ref(
+                "github.com",
+                segs[0],
+                strip_git_suffix(segs[1]),
+                additional_forgejo_hosts,
+            );
         }
         if let Some((host, rest)) = trimmed.split_once(':') {
             if host.contains('.') {
                 let segs: Vec<&str> = rest.split('/').collect();
                 if segs.len() >= 2 {
-                    return build_ref(host, segs[0], strip_git_suffix(segs[1]), additional_forgejo_hosts);
+                    return build_ref(
+                        host,
+                        segs[0],
+                        strip_git_suffix(segs[1]),
+                        additional_forgejo_hosts,
+                    );
                 }
             }
         }
@@ -98,8 +118,14 @@ fn build_ref(
     additional_forgejo_hosts: &[String],
 ) -> Option<RepositoryReference> {
     let host_clean = host.to_lowercase().trim_end_matches('/').to_string();
-    let host_clean = host_clean.strip_prefix("www.").unwrap_or(&host_clean).to_string();
-    let user_hosts: Vec<String> = additional_forgejo_hosts.iter().map(|h| h.to_lowercase().trim().to_string()).collect();
+    let host_clean = host_clean
+        .strip_prefix("www.")
+        .unwrap_or(&host_clean)
+        .to_string();
+    let user_hosts: Vec<String> = additional_forgejo_hosts
+        .iter()
+        .map(|h| h.to_lowercase().trim().to_string())
+        .collect();
 
     let is_github = host_clean == "github.com" || host_clean == "api.github.com";
     let is_forgejo = KNOWN_FORGEJO_HOSTS.contains(&host_clean.as_str())
@@ -125,7 +151,10 @@ mod tests {
     #[test]
     fn parses_urls_and_shorthands() {
         let r = parse("https://github.com/rust-lang/rust/releases", &[]).unwrap();
-        assert_eq!((r.host.as_str(), r.owner.as_str(), r.repo.as_str()), ("github.com", "rust-lang", "rust"));
+        assert_eq!(
+            (r.host.as_str(), r.owner.as_str(), r.repo.as_str()),
+            ("github.com", "rust-lang", "rust")
+        );
         let r2 = parse("git@codeberg.org:foo/bar.git", &[]).unwrap();
         assert_eq!(r2.host, "codeberg.org");
         assert_eq!(r2.repo, "bar");

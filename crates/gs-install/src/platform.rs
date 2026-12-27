@@ -11,22 +11,40 @@ pub fn apps_root() -> PathBuf {
     }
     #[cfg(target_os = "windows")]
     {
-        let base = std::env::var("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("."));
+        let base = std::env::var("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| PathBuf::from("."));
         base.join("GitHubStore-Rust").join("Apps")
     }
     #[cfg(target_os = "macos")]
     {
-        dirs::home_dir().unwrap_or_else(|| PathBuf::from(".")).join("Applications").join("GitHubStore")
+        dirs::home_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("Applications")
+            .join("GitHubStore")
     }
     #[cfg(target_os = "linux")]
     {
-        dirs::home_dir().unwrap_or_else(|| PathBuf::from(".")).join(".local").join("share").join("github-store").join("apps")
+        dirs::home_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join(".local")
+            .join("share")
+            .join("github-store")
+            .join("apps")
     }
     #[cfg(target_os = "android")]
     {
-        std::env::var("GS_ANDROID_FILES_DIR").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from(".")).join("apps")
+        std::env::var("GS_ANDROID_FILES_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| PathBuf::from("."))
+            .join("apps")
     }
-    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "android")))]
+    #[cfg(not(any(
+        target_os = "windows",
+        target_os = "macos",
+        target_os = "linux",
+        target_os = "android"
+    )))]
     {
         PathBuf::from("./apps")
     }
@@ -50,7 +68,12 @@ pub fn install_kind_of(file_name: &str) -> Option<InstallKind> {
         Some(InstallKind::Pkg)
     } else if lower.ends_with(".apk") {
         Some(InstallKind::Apk)
-    } else if lower.ends_with(".zip") || lower.ends_with(".tar.gz") || lower.ends_with(".tgz") || lower.ends_with(".tar.xz") || lower.ends_with(".7z") {
+    } else if lower.ends_with(".zip")
+        || lower.ends_with(".tar.gz")
+        || lower.ends_with(".tgz")
+        || lower.ends_with(".tar.xz")
+        || lower.ends_with(".7z")
+    {
         Some(InstallKind::Portable)
     } else {
         None
@@ -73,7 +96,9 @@ pub fn spawn_detached(program: &str, args: &[String], cwd: Option<&Path>) -> Dom
         // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
         cmd.creation_flags(0x00000008 | 0x00000200);
     }
-    let child = cmd.spawn().map_err(|e| DomainError::InstallFailed(format!("spawn {program}: {e}")))?;
+    let child = cmd
+        .spawn()
+        .map_err(|e| DomainError::InstallFailed(format!("spawn {program}: {e}")))?;
     Ok(child.id())
 }
 
@@ -147,22 +172,32 @@ pub fn run_command_wait(program: &str, args: &[String], timeout_secs: u64) -> Do
 
 /// Safe extraction of a zip archive into destination (protects against Zip Slip traversal).
 pub fn extract_zip_safe(zip_path: &Path, dest: &Path) -> DomainResult<Vec<PathBuf>> {
-    let file = std::fs::File::open(zip_path).map_err(|e| DomainError::InstallFailed(e.to_string()))?;
-    let mut archive = zip::ZipArchive::new(file).map_err(|e| DomainError::InstallFailed(format!("zip open: {e}")))?;
+    let file =
+        std::fs::File::open(zip_path).map_err(|e| DomainError::InstallFailed(e.to_string()))?;
+    let mut archive = zip::ZipArchive::new(file)
+        .map_err(|e| DomainError::InstallFailed(format!("zip open: {e}")))?;
     let mut extracted = Vec::new();
     for i in 0..archive.len() {
-        let mut entry = archive.by_index(i).map_err(|e| DomainError::InstallFailed(e.to_string()))?;
-        let Some(rel) = entry.enclosed_name() else { continue };
+        let mut entry = archive
+            .by_index(i)
+            .map_err(|e| DomainError::InstallFailed(e.to_string()))?;
+        let Some(rel) = entry.enclosed_name() else {
+            continue;
+        };
         let out_path = dest.join(rel);
         if entry.is_dir() {
-            std::fs::create_dir_all(&out_path).map_err(|e| DomainError::InstallFailed(e.to_string()))?;
+            std::fs::create_dir_all(&out_path)
+                .map_err(|e| DomainError::InstallFailed(e.to_string()))?;
             continue;
         }
         if let Some(parent) = out_path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| DomainError::InstallFailed(e.to_string()))?;
+            std::fs::create_dir_all(parent)
+                .map_err(|e| DomainError::InstallFailed(e.to_string()))?;
         }
-        let mut out_file = std::fs::File::create(&out_path).map_err(|e| DomainError::InstallFailed(e.to_string()))?;
-        std::io::copy(&mut entry, &mut out_file).map_err(|e| DomainError::InstallFailed(e.to_string()))?;
+        let mut out_file = std::fs::File::create(&out_path)
+            .map_err(|e| DomainError::InstallFailed(e.to_string()))?;
+        std::io::copy(&mut entry, &mut out_file)
+            .map_err(|e| DomainError::InstallFailed(e.to_string()))?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -176,14 +211,24 @@ pub fn extract_zip_safe(zip_path: &Path, dest: &Path) -> DomainResult<Vec<PathBu
 }
 
 pub fn extract_tar_safe(archive_path: &Path, dest: &Path) -> DomainResult<Vec<PathBuf>> {
-    let file = std::fs::File::open(archive_path).map_err(|e| DomainError::InstallFailed(e.to_string()))?;
+    let file =
+        std::fs::File::open(archive_path).map_err(|e| DomainError::InstallFailed(e.to_string()))?;
     let lower = archive_path.to_string_lossy().to_lowercase();
     std::fs::create_dir_all(dest).map_err(|e| DomainError::InstallFailed(e.to_string()))?;
     let mut paths = Vec::new();
 
     if lower.ends_with(".tar.xz") || lower.ends_with(".txz") {
         // Use system tar if xz decompression not in flate2
-        let status = run_command_wait("tar", &["-xf".into(), archive_path.to_string_lossy().to_string(), "-C".into(), dest.to_string_lossy().to_string()], 120)?;
+        let status = run_command_wait(
+            "tar",
+            &[
+                "-xf".into(),
+                archive_path.to_string_lossy().to_string(),
+                "-C".into(),
+                dest.to_string_lossy().to_string(),
+            ],
+            120,
+        )?;
         if !status {
             return Err(DomainError::InstallFailed("tar extraction failed".into()));
         }
@@ -193,11 +238,15 @@ pub fn extract_tar_safe(archive_path: &Path, dest: &Path) -> DomainResult<Vec<Pa
 
     let decoder = flate2::read::GzDecoder::new(file);
     let mut archive = tar::Archive::new(decoder);
-    let entries = archive.entries().map_err(|e| DomainError::InstallFailed(e.to_string()))?;
+    let entries = archive
+        .entries()
+        .map_err(|e| DomainError::InstallFailed(e.to_string()))?;
     for entry in entries {
         let mut e = entry.map_err(|e| DomainError::InstallFailed(e.to_string()))?;
         if let Ok(p) = e.path() {
-            if p.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+            if p.components()
+                .any(|c| matches!(c, std::path::Component::ParentDir))
+            {
                 continue;
             }
             let target = dest.join(p.as_ref());
@@ -232,12 +281,20 @@ pub fn choose_main_executable(files: &[PathBuf], app_hint: &str) -> Option<PathB
     let mut candidates: Vec<(i32, PathBuf)> = Vec::new();
 
     for f in files {
-        let name = f.file_name().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let name = f
+            .file_name()
+            .map(|s| s.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
         let full = f.to_string_lossy().to_lowercase();
         if full.contains("__macosx") || full.contains(".dSYM") {
             continue;
         }
-        if name.contains("uninstall") || name.contains("unins") || name.contains("crash") || name.contains("updater") || name.contains("setup") {
+        if name.contains("uninstall")
+            || name.contains("unins")
+            || name.contains("crash")
+            || name.contains("updater")
+            || name.contains("setup")
+        {
             continue;
         }
         let mut score = 0i32;
@@ -262,7 +319,15 @@ pub fn choose_main_executable(files: &[PathBuf], app_hint: &str) -> Option<PathB
         }
         #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
         {
-            if name.ends_with(".so") || name.contains(".so.") || name.ends_with(".txt") || name.ends_with(".md") || name.ends_with(".json") || name.ends_with(".png") || name.ends_with(".svg") || name.ends_with(".dll") {
+            if name.ends_with(".so")
+                || name.contains(".so.")
+                || name.ends_with(".txt")
+                || name.ends_with(".md")
+                || name.ends_with(".json")
+                || name.ends_with(".png")
+                || name.ends_with(".svg")
+                || name.ends_with(".dll")
+            {
                 continue;
             }
             if full.contains("share/") || full.contains("doc/") || full.contains("man/") {
@@ -273,7 +338,9 @@ pub fn choose_main_executable(files: &[PathBuf], app_hint: &str) -> Option<PathB
             }
         }
 
-        if name_clean.starts_with(&hint) || hint.starts_with(&name_clean.chars().take(hint.len()).collect::<String>()) {
+        if name_clean.starts_with(&hint)
+            || hint.starts_with(&name_clean.chars().take(hint.len()).collect::<String>())
+        {
             score += 40;
         }
         if !name.contains('.') && !name.contains(' ') {
@@ -301,9 +368,17 @@ pub fn create_windows_shortcut(exe_path: &Path, app_name: &str) -> Option<PathBu
     #[cfg(target_os = "windows")]
     {
         let appdata = std::env::var("APPDATA").ok()?;
-        let dir = PathBuf::from(appdata).join("Microsoft").join("Windows").join("Start Menu").join("Programs").join("GitHub Store");
+        let dir = PathBuf::from(appdata)
+            .join("Microsoft")
+            .join("Windows")
+            .join("Start Menu")
+            .join("Programs")
+            .join("GitHub Store");
         let _ = std::fs::create_dir_all(&dir);
-        let safe_name: String = app_name.chars().filter(|c| !matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|')).collect();
+        let safe_name: String = app_name
+            .chars()
+            .filter(|c| !matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
+            .collect();
         let lnk = dir.join(format!("{safe_name}.lnk"));
         let script = format!(
             "$ws = New-Object -ComObject WScript.Shell; $sc = $ws.CreateShortcut('{}'); $sc.TargetPath = '{}'; $sc.WorkingDirectory = '{}'; $sc.Save()",
@@ -311,8 +386,14 @@ pub fn create_windows_shortcut(exe_path: &Path, app_name: &str) -> Option<PathBu
             exe_path.to_string_lossy().replace('\'', "''"),
             exe_path.parent().unwrap_or(Path::new(".")).to_string_lossy().replace('\'', "''"),
         );
-        let _ = Command::new("powershell").args(["-NoProfile", "-Command", &script]).output();
-        if lnk.exists() { Some(lnk) } else { None }
+        let _ = Command::new("powershell")
+            .args(["-NoProfile", "-Command", &script])
+            .output();
+        if lnk.exists() {
+            Some(lnk)
+        } else {
+            None
+        }
     }
 }
 
@@ -326,9 +407,13 @@ pub fn is_safe_managed_dir(dir: &Path) -> bool {
         return false;
     }
     let root = apps_root();
-    let Ok(canon_root) = root.canonicalize() else { return true };
+    let Ok(canon_root) = root.canonicalize() else {
+        return true;
+    };
     if let Ok(canon_dir) = dir.canonicalize() {
-        return canon_dir.starts_with(&canon_root) && canon_dir != canon_root && canon_dir.components().count() > canon_root.components().count();
+        return canon_dir.starts_with(&canon_root)
+            && canon_dir != canon_root
+            && canon_dir.components().count() > canon_root.components().count();
     }
     false
 }
@@ -344,7 +429,11 @@ pub fn scan_system_packages() -> DomainResult<Vec<SystemPackage>> {
     {
         return Ok(scan_macos_applications());
     }
-    #[cfg(all(not(target_os = "windows"), not(target_os = "macos"), not(target_os = "android")))]
+    #[cfg(all(
+        not(target_os = "windows"),
+        not(target_os = "macos"),
+        not(target_os = "android")
+    ))]
     {
         return Ok(scan_linux_desktop_entries());
     }
@@ -358,25 +447,48 @@ pub fn scan_system_packages() -> DomainResult<Vec<SystemPackage>> {
 
 #[cfg(target_os = "windows")]
 fn scan_windows_registry() -> DomainResult<Vec<SystemPackage>> {
-    use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY};
+    use winreg::enums::{
+        HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY,
+    };
     use winreg::RegKey;
-    #[allow(unused_imports)] use winreg::RegKey as _;
+    #[allow(unused_imports)]
+    use winreg::RegKey as _;
 
     let roots: Vec<(winreg::HKEY, &str, u32)> = vec![
-        (HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", KEY_READ | KEY_WOW64_64KEY),
-        (HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall", KEY_READ),
-        (HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", KEY_READ),
-        (HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", KEY_READ | KEY_WOW64_32KEY),
+        (
+            HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+            KEY_READ | KEY_WOW64_64KEY,
+        ),
+        (
+            HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+            KEY_READ,
+        ),
+        (
+            HKEY_CURRENT_USER,
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+            KEY_READ,
+        ),
+        (
+            HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+            KEY_READ | KEY_WOW64_32KEY,
+        ),
     ];
 
     let mut out = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for (hkey, subkey, flags) in roots {
         let root = RegKey::predef(hkey);
-        let Ok(uninstall) = root.open_subkey_with_flags(subkey, flags) else { continue };
+        let Ok(uninstall) = root.open_subkey_with_flags(subkey, flags) else {
+            continue;
+        };
         for name_res in uninstall.enum_keys() {
             let Ok(name) = name_res else { continue };
-            let Ok(k) = uninstall.open_subkey_with_flags(&name, flags) else { continue };
+            let Ok(k) = uninstall.open_subkey_with_flags(&name, flags) else {
+                continue;
+            };
             let display_name: String = k.get_value("DisplayName").unwrap_or_default();
             let display_name = display_name.trim().to_string();
             if display_name.is_empty() {
@@ -425,13 +537,18 @@ fn scan_macos_applications() -> Vec<SystemPackage> {
             for e in rd.flatten() {
                 let p = e.path();
                 if p.extension().map(|x| x == "app").unwrap_or(false) {
-                    let name = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+                    let name = p
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().to_string())
+                        .unwrap_or_default();
                     let mut version = String::new();
                     let plist = p.join("Contents").join("Info.plist");
                     if let Ok(content) = std::fs::read_to_string(plist) {
                         if let Some(idx) = content.find("<key>CFBundleShortVersionString</key>") {
                             let tail = &content[idx..];
-                            if let (Some(a), Some(b)) = (tail.find("<string>"), tail.find("</string>")) {
+                            if let (Some(a), Some(b)) =
+                                (tail.find("<string>"), tail.find("</string>"))
+                            {
                                 if a < b {
                                     version = tail[a + 8..b].to_string();
                                 }
@@ -454,7 +571,11 @@ fn scan_macos_applications() -> Vec<SystemPackage> {
     out
 }
 
-#[cfg(all(not(target_os = "windows"), not(target_os = "macos"), not(target_os = "android")))]
+#[cfg(all(
+    not(target_os = "windows"),
+    not(target_os = "macos"),
+    not(target_os = "android")
+))]
 fn scan_linux_desktop_entries() -> Vec<SystemPackage> {
     let mut out = Vec::new();
     let mut dirs_to_scan = vec![PathBuf::from("/usr/share/applications")];
@@ -515,7 +636,10 @@ mod tests {
         let (exe2, args2) = split_command_line("MsiExec.exe /X{ABC-123}");
         assert_eq!(exe2, "MsiExec.exe");
         assert_eq!(args2, vec!["/X{ABC-123}"]);
-        assert_eq!(install_kind_of("App-x64.AppImage"), Some(InstallKind::AppImage));
+        assert_eq!(
+            install_kind_of("App-x64.AppImage"),
+            Some(InstallKind::AppImage)
+        );
         assert_eq!(install_kind_of("a.zip"), Some(InstallKind::Portable));
     }
 

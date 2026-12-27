@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/icon_preview_512.png" width="128" alt="GitHub Store 图标" />
+
 # GitHub Store — Pure Rust Edition 🦀
 
 **100% 纯 Rust 重写的跨平台开源应用商店**（致敬并重写原 [GitHub Store / 现 Komi Store](https://github.com/komi-store/komi-store)）
@@ -37,6 +39,9 @@
 
 | 特性 | 说明 |
 |---|---|
+| **🖥️ 正式安装包 & 专属图标** | 全新品牌图标（紫靛商店雨棚 + 下载包 + Git 分支），内嵌 exe、任务栏、安装包与全平台启动器；Windows 提供中文 NSIS 安装包（免管理员权限安装、开始菜单/桌面快捷方式、完整卸载程序） |
+| **🔄 应用内自动更新** | 启动自动静默检查本软件 GitHub 新版本（支持忽略指定版本），一键镜像加速下载安装包、SHA-256 校验、自动安装并重启新版应用 |
+| **🏠 发现页精准推荐** | 默认锁定当前系统芯片（Windows 默认只推荐带 Windows 安装包的软件），全局跨货架严格去重（一个仓库全页最多出现一次），点击刷新轮换新精选页码 |
 | **100% 纯 Rust 全栈** | 领域模型、多源 HTTP 客户端、AES-256-GCM 加密令牌保险柜、SQLite 持久层、多线程下载引擎、跨平台安装器、Slint 原生 GUI 全部为 Rust，编译为单一原生可执行文件 |
 | **🌐 详情自动翻译（免费）** | 自动识别系统语言，将 README 与更新日志自动翻译为目标语言；Bing 免费通道（国内直连）优先、MyMemory 官方免费 API 兜底、支持自定义 LibreTranslate；支持一键切换原文/译文与本地缓存 |
 | **⚡ 最高 256 线程下载** | 单任务下载线程数 **1–256** 可调（滑块 + 4/8/16/32/64/128/256 快捷预设），自适应分块；专用无总超时 HTTP 客户端（连接池容量 256） |
@@ -102,7 +107,8 @@
 
 | 平台 | 发行包 | 安装 / 运行方式 |
 |---|---|---|
-| **Windows 10 / 11 (x64)** | `github-store-windows-x86_64.zip` | 解压后双击 `github-store.exe`（免安装单文件） |
+| **Windows 10 / 11 (x64) — 安装包（强烈推荐）** | `github-store-setup-windows-x86_64.exe` | 中文安装向导，免管理员权限安装到 `%LOCALAPPDATA%\GitHubStore`，自动建快捷方式与卸载项，**支持应用内自动更新** |
+| **Windows 10 / 11 (x64) — 便携免安装** | `github-store-windows-x86_64.zip` | 解压后双击 `github-store.exe`（纯 GUI 无黑窗） |
 | **macOS (Apple Silicon M 系列)** | `github-store-macos-arm64.dmg` / `.zip` | 打开 DMG 拖入「应用程序」 |
 | **macOS (Intel)** | `github-store-macos-x86_64.dmg` / `.zip` | 同上 |
 | **Linux (Debian / Ubuntu x64)** | `github-store-linux-x86_64.deb` | `sudo dpkg -i github-store-linux-x86_64.deb` |
@@ -116,6 +122,19 @@
 - **macOS Gatekeeper**：应用使用 ad-hoc 签名，如提示无法验证开发者，请在「应用程序」中右键 →「打开」，或运行：
   `xattr -dr com.apple.quarantine "/Applications/GitHub Store.app"`
 - **Android**：需在系统设置中允许当前浏览器/文件管理器「安装未知应用」；后续版本使用同一发布密钥签名，可直接覆盖安装升级。
+
+---
+
+## 🔄 应用内自动更新
+
+软件内置了完整的自更新引擎（`crates/gs-app/src/self_update.rs`）：
+
+- **自动检查**：每次启动约 5 秒后自动静默请求 GitHub Releases 最新版本，用移植自原版的 `VersionMath` 语义比较版本号；若有更新自动弹出更新对话框（也可点「忽略此版本」不再提示）。
+- **手动检查**：「设置 → 应用内自动更新 → 检查应用更新」随时查看是否有新版本（已是最新版也会给出明确提示）。
+- **安装包匹配与加速下载**：自动按当前系统与 CPU 架构挑选最合适资产（Windows 优先 `setup.exe` 安装包，macOS 优先 `.zip` App 包，Linux 优先 `.tar.gz`，Android 选 `.apk`），通过镜像服务自动加速与失败切换，界面实时显示进度百分比。
+- **安全校验与无感重启**：自动拉取 `SHA256SUMS.txt` 做 SHA-256 完整性校验（校验不过绝不安装）；随后通过隐藏后台脚本（Windows 用 PowerShell `-EncodedCommand` + `CREATE_NO_WINDOW` 完全无黑窗）在当前进程退出后完成覆盖/静默安装并重启新版应用。
+
+> 💡 **Windows 用户提示**：本版已将 exe 编译为 `windows_subsystem = "windows"`，双击启动**不会再弹出黑色控制台窗口**（命令行带 `--smoke-*` 参数时仍会自动附加到终端打印诊断日志）。建议下载 `setup.exe` 安装包安装到固定目录使用，不要直接在解压软件（Bandizip/WinRAR）的临时文件夹中双击运行 exe。
 
 ---
 

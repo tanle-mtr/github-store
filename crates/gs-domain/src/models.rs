@@ -259,11 +259,19 @@ impl RepoSummary {
         let parsed_host = if let Some(h) = explicit_host {
             Some(h.to_string())
         } else if let Some(h) = v.get("source_host").and_then(|x| x.as_str()) {
-            if h.is_empty() || h == "github" { None } else { Some(h.to_string()) }
+            if h.is_empty() || h == "github" {
+                None
+            } else {
+                Some(h.to_string())
+            }
         } else {
-            url::Url::parse(&html_url).ok().and_then(|u| u.host_str().map(|s| s.to_string()))
+            url::Url::parse(&html_url)
+                .ok()
+                .and_then(|u| u.host_str().map(|s| s.to_string()))
         };
-        let host = parsed_host.unwrap_or_else(|| "github.com".to_string()).to_lowercase();
+        let host = parsed_host
+            .unwrap_or_else(|| "github.com".to_string())
+            .to_lowercase();
         let forge = ForgeKind::for_host(&host);
         let raw_id = v.get("id").and_then(|x| x.as_i64()).unwrap_or(0);
         let id = if host == "github.com" {
@@ -278,25 +286,35 @@ impl RepoSummary {
             None => v_str(v, &["owner_login"]).unwrap_or_default(),
         };
         let name = v_str(v, &["name"]).unwrap_or_default();
-        let full_name = v_str(v, &["fullName", "full_name"])
-            .unwrap_or_else(|| format!("{}/{}", owner, name));
+        let full_name =
+            v_str(v, &["fullName", "full_name"]).unwrap_or_else(|| format!("{}/{}", owner, name));
 
         let avatar_url = v_str(v, &["avatarUrl", "avatar_url"])
-            .or_else(|| v.get("owner").and_then(|o| v_str(o, &["avatarUrl", "avatar_url"])))
+            .or_else(|| {
+                v.get("owner")
+                    .and_then(|o| v_str(o, &["avatarUrl", "avatar_url"]))
+            })
             .unwrap_or_else(|| {
                 format!(
                     "https://github.com/{}.png?size=96",
-                    if owner.is_empty() { "octocat" } else { owner.as_str() }
+                    if owner.is_empty() {
+                        "octocat"
+                    } else {
+                        owner.as_str()
+                    }
                 )
             });
 
-        let license = v.get("license").and_then(|l| {
-            if let Some(s) = l.as_str() {
-                Some(s.to_string())
-            } else {
-                v_str(l, &["spdxId", "spdx_id", "name"])
-            }
-        }).or_else(|| v_str(v, &["licenseSpdxId"]));
+        let license = v
+            .get("license")
+            .and_then(|l| {
+                if let Some(s) = l.as_str() {
+                    Some(s.to_string())
+                } else {
+                    v_str(l, &["spdxId", "spdx_id", "name"])
+                }
+            })
+            .or_else(|| v_str(v, &["licenseSpdxId"]));
 
         let mut topics = Vec::new();
         if let Some(arr) = v.get("topics").and_then(|t| t.as_array()) {
@@ -331,7 +349,9 @@ impl RepoSummary {
         }
 
         let rating = v.get("rating").filter(|r| !r.is_null());
-        let rating_avg = rating.and_then(|r| r.get("average").and_then(|a| a.as_f64())).map(|x| x as f32);
+        let rating_avg = rating
+            .and_then(|r| r.get("average").and_then(|a| a.as_f64()))
+            .map(|x| x as f32);
         let rating_count = rating.map(|r| v_u64(r, &["count"]) as u32).unwrap_or(0);
 
         Self {
@@ -349,7 +369,8 @@ impl RepoSummary {
                 html_url
             },
             avatar_url,
-            default_branch: v_str(v, &["defaultBranch", "default_branch"]).unwrap_or_else(|| "main".into()),
+            default_branch: v_str(v, &["defaultBranch", "default_branch"])
+                .unwrap_or_else(|| "main".into()),
             stars: v_u64(v, &["stargazersCount", "stargazers_count", "stars_count"]),
             forks: v_u64(v, &["forksCount", "forks_count"]),
             open_issues: v_u64(v, &["openIssuesCount", "open_issues_count"]),
@@ -394,10 +415,11 @@ impl RepoSummary {
         if self.has_installers.contains(&p) {
             return true;
         }
-        self.topics.iter().any(|t| t.to_lowercase().contains(p.key()))
+        self.topics
+            .iter()
+            .any(|t| t.to_lowercase().contains(p.key()))
     }
 }
-
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReleaseAsset {
@@ -421,14 +443,17 @@ impl ReleaseAsset {
                 // Deterministic fallback for forges that use string uuids for asset ids
                 use std::hash::{Hash, Hasher};
                 let mut h = std::collections::hash_map::DefaultHasher::new();
-                v_str(v, &["uuid"]).unwrap_or_else(|| name.clone()).hash(&mut h);
+                v_str(v, &["uuid"])
+                    .unwrap_or_else(|| name.clone())
+                    .hash(&mut h);
                 (h.finish() & 0x7FFF_FFFF_FFFF_FFFF) as i64
             }),
             name,
             label: v_str(v, &["label"]),
             size: v_u64(v, &["size"]),
             download_count: v_u64(v, &["download_count", "downloadCount"]),
-            browser_download_url: v_str(v, &["browser_download_url", "download_url"]).unwrap_or_default(),
+            browser_download_url: v_str(v, &["browser_download_url", "download_url"])
+                .unwrap_or_default(),
             content_type: v_str(v, &["content_type"]).unwrap_or_default(),
             digest: v_str(v, &["digest"]).map(|d| {
                 let d = d.trim().to_lowercase();
@@ -483,12 +508,18 @@ impl Release {
             body: v_str(v, &["body"]).unwrap_or_default(),
             html_url: v_str(v, &["html_url", "htmlUrl"]).unwrap_or_default(),
             draft: v.get("draft").and_then(|b| b.as_bool()).unwrap_or(false),
-            prerelease: v.get("prerelease").and_then(|b| b.as_bool()).unwrap_or(false),
-            published_at: v_str(v, &["published_at", "publishedAt"]).unwrap_or_else(|| created_at.clone()),
+            prerelease: v
+                .get("prerelease")
+                .and_then(|b| b.as_bool())
+                .unwrap_or(false),
+            published_at: v_str(v, &["published_at", "publishedAt"])
+                .unwrap_or_else(|| created_at.clone()),
             created_at,
             assets,
             author_login: v.get("author").and_then(|a| v_str(a, &["login"])),
-            author_avatar: v.get("author").and_then(|a| v_str(a, &["avatar_url", "avatarUrl"])),
+            author_avatar: v
+                .get("author")
+                .and_then(|a| v_str(a, &["avatar_url", "avatarUrl"])),
         }
     }
 
@@ -524,7 +555,10 @@ impl DownloadState {
     }
 
     pub fn is_active(&self) -> bool {
-        matches!(self, Self::Queued | Self::Running | Self::Verifying | Self::Installing)
+        matches!(
+            self,
+            Self::Queued | Self::Running | Self::Verifying | Self::Installing
+        )
     }
 }
 
@@ -556,7 +590,11 @@ pub struct DownloadTaskInfo {
 impl DownloadTaskInfo {
     pub fn progress(&self) -> f32 {
         if self.asset_size == 0 {
-            return if self.status == DownloadState::Completed { 1.0 } else { 0.0 };
+            return if self.status == DownloadState::Completed {
+                1.0
+            } else {
+                0.0
+            };
         }
         ((self.downloaded_bytes as f64 / self.asset_size as f64).clamp(0.0, 1.0)) as f32
     }
@@ -722,6 +760,7 @@ pub struct Tweaks {
     pub libre_translate_url: String,
     pub auto_translate_details: bool,
     pub mymemory_email: String,
+    pub auto_check_app_update: bool,
     pub skipped_versions: Vec<String>,
 }
 
@@ -750,6 +789,7 @@ impl Default for Tweaks {
             libre_translate_url: String::new(),
             auto_translate_details: true,
             mymemory_email: String::new(),
+            auto_check_app_update: true,
             skipped_versions: Vec::new(),
         }
     }
@@ -913,11 +953,14 @@ impl Review {
             avatar_url: v_str(a, &["avatarUrl", "avatar_url"]).unwrap_or_default(),
         });
         let reply = v.get("reply").filter(|r| !r.is_null()).map(|r| {
-            let ra = r.get("author").filter(|a| !a.is_null()).map(|a| ReviewAuthor {
-                id: a.get("id").and_then(|x| x.as_i64()).unwrap_or(0),
-                login: v_str(a, &["login"]).unwrap_or_default(),
-                avatar_url: v_str(a, &["avatarUrl", "avatar_url"]).unwrap_or_default(),
-            });
+            let ra = r
+                .get("author")
+                .filter(|a| !a.is_null())
+                .map(|a| ReviewAuthor {
+                    id: a.get("id").and_then(|x| x.as_i64()).unwrap_or(0),
+                    login: v_str(a, &["login"]).unwrap_or_default(),
+                    avatar_url: v_str(a, &["avatarUrl", "avatar_url"]).unwrap_or_default(),
+                });
             ReviewReply {
                 author: ra,
                 text: v_str(r, &["text"]).unwrap_or_default(),
@@ -949,14 +992,18 @@ pub fn parse_review_summary(v: &Value) -> ReviewSummary {
     s.count = v_u64(v, &["count"]) as u32;
     if let Some(h) = v.get("histogram").and_then(|h| h.as_object()) {
         for (k, val) in h {
-            s.histogram.insert(k.clone(), val.as_u64().unwrap_or(0) as u32);
+            s.histogram
+                .insert(k.clone(), val.as_u64().unwrap_or(0) as u32);
         }
     }
     s
 }
 
 pub fn parse_my_review_state(v: &Value) -> MyReviewState {
-    let review = v.get("review").filter(|r| !r.is_null()).map(Review::from_json);
+    let review = v
+        .get("review")
+        .filter(|r| !r.is_null())
+        .map(Review::from_json);
     let mut votes = BTreeMap::new();
     if let Some(obj) = v.get("votes").and_then(|x| x.as_object()) {
         for (k, val) in obj {
@@ -966,10 +1013,16 @@ pub fn parse_my_review_state(v: &Value) -> MyReviewState {
     MyReviewState {
         review,
         votes,
-        can_review: v.get("canReview").and_then(|b| b.as_bool()).unwrap_or(false),
+        can_review: v
+            .get("canReview")
+            .and_then(|b| b.as_bool())
+            .unwrap_or(false),
         cannot_review_reason: v_str(v, &["cannotReviewReason"]),
         can_reply: v.get("canReply").and_then(|b| b.as_bool()).unwrap_or(false),
-        is_moderator: v.get("isModerator").and_then(|b| b.as_bool()).unwrap_or(false),
+        is_moderator: v
+            .get("isModerator")
+            .and_then(|b| b.as_bool())
+            .unwrap_or(false),
     }
 }
 

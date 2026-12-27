@@ -27,7 +27,12 @@ pub struct HttpContext {
 }
 
 impl HttpContext {
-    pub fn new(proxy: ProxyConfig, github_token: Option<String>, host_tokens: Vec<HostToken>, backend_enabled: bool) -> Arc<Self> {
+    pub fn new(
+        proxy: ProxyConfig,
+        github_token: Option<String>,
+        host_tokens: Vec<HostToken>,
+        backend_enabled: bool,
+    ) -> Arc<Self> {
         let client = Self::build_client(&proxy, 60).unwrap_or_else(|_| reqwest::Client::new());
         let token_map = host_tokens
             .into_iter()
@@ -58,7 +63,11 @@ impl HttpContext {
 
         if proxy.enabled && !proxy.url.trim().is_empty() {
             let url = proxy.url.trim();
-            let normalized = if url.contains("://") { url.to_string() } else { format!("http://{url}") };
+            let normalized = if url.contains("://") {
+                url.to_string()
+            } else {
+                format!("http://{url}")
+            };
             if let Ok(p) = reqwest::Proxy::all(&normalized) {
                 builder = builder.proxy(p);
             }
@@ -89,7 +98,11 @@ impl HttpContext {
 
         if proxy.enabled && !proxy.url.trim().is_empty() {
             let url = proxy.url.trim();
-            let normalized = if url.contains("://") { url.to_string() } else { format!("http://{url}") };
+            let normalized = if url.contains("://") {
+                url.to_string()
+            } else {
+                format!("http://{url}")
+            };
             let p = reqwest::Proxy::all(&normalized)
                 .map_err(|e| DomainError::Network(format!("Invalid proxy url: {e}")))?;
             builder = builder.proxy(p);
@@ -134,7 +147,11 @@ impl HttpContext {
 
     pub fn token_for_host(&self, host: &str) -> Option<String> {
         let key = normalize_host_key(host);
-        if key == "github.com" || key == "api.github.com" || key == "uploads.github.com" || key == "raw.githubusercontent.com" {
+        if key == "github.com"
+            || key == "api.github.com"
+            || key == "uploads.github.com"
+            || key == "raw.githubusercontent.com"
+        {
             if let Some(t) = self.github_token() {
                 return Some(t);
             }
@@ -155,9 +172,18 @@ impl HttpContext {
     }
 
     fn record_rate_limit(&self, headers: &HeaderMap) {
-        let limit = headers.get("x-ratelimit-limit").and_then(|v| v.to_str().ok()).and_then(|s| s.parse().ok());
-        let remaining = headers.get("x-ratelimit-remaining").and_then(|v| v.to_str().ok()).and_then(|s| s.parse().ok());
-        let reset = headers.get("x-ratelimit-reset").and_then(|v| v.to_str().ok()).and_then(|s| s.parse().ok());
+        let limit = headers
+            .get("x-ratelimit-limit")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| s.parse().ok());
+        let remaining = headers
+            .get("x-ratelimit-remaining")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| s.parse().ok());
+        let reset = headers
+            .get("x-ratelimit-reset")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| s.parse().ok());
         if let (Some(limit), Some(remaining)) = (limit, remaining) {
             let mut snap = self.rate_limit.write().unwrap();
             snap.limit = limit;
@@ -195,18 +221,33 @@ impl HttpContext {
     }
 
     pub async fn get_json(&self, url: &str, attach_token: bool) -> DomainResult<Value> {
-        self.send_json_with_retry(Method::GET, url, attach_token, None, 3).await
+        self.send_json_with_retry(Method::GET, url, attach_token, None, 3)
+            .await
     }
 
-    pub async fn get_json_headers(&self, url: &str, extra_headers: &[(String, String)], attach_token: bool) -> DomainResult<Value> {
-        let mut req = self.request(Method::GET, url, attach_token).header(ACCEPT, "application/json");
+    pub async fn get_json_headers(
+        &self,
+        url: &str,
+        extra_headers: &[(String, String)],
+        attach_token: bool,
+    ) -> DomainResult<Value> {
+        let mut req = self
+            .request(Method::GET, url, attach_token)
+            .header(ACCEPT, "application/json");
         for (k, v) in extra_headers {
             req = req.header(k.as_str(), v.as_str());
         }
-        let resp = req.timeout(Duration::from_secs(15)).send().await.map_err(|e| map_reqwest_err(&e))?;
+        let resp = req
+            .timeout(Duration::from_secs(15))
+            .send()
+            .await
+            .map_err(|e| map_reqwest_err(&e))?;
         let status = resp.status();
         if status.is_success() {
-            return resp.json::<Value>().await.map_err(|e| DomainError::Parse(e.to_string()));
+            return resp
+                .json::<Value>()
+                .await
+                .map_err(|e| DomainError::Parse(e.to_string()));
         }
         Err(status_to_error(status, resp.headers()))
     }
@@ -223,7 +264,9 @@ impl HttpContext {
         let mut delay_ms = 800u64;
         loop {
             attempt += 1;
-            let mut req = self.request(method.clone(), url, attach_token).header(ACCEPT, "application/json");
+            let mut req = self
+                .request(method.clone(), url, attach_token)
+                .header(ACCEPT, "application/json");
             if let Some(b) = &body {
                 req = req.json(b);
             }
@@ -235,7 +278,10 @@ impl HttpContext {
                         if url.contains("api.github.com") {
                             self.record_rate_limit(resp.headers());
                         }
-                        return resp.json::<Value>().await.map_err(|e| DomainError::Parse(e.to_string()));
+                        return resp
+                            .json::<Value>()
+                            .await
+                            .map_err(|e| DomainError::Parse(e.to_string()));
                     }
                     let err = status_to_error(status, resp.headers());
                     if attempt < max_attempts && should_retry(&err) {
@@ -285,7 +331,10 @@ impl HttpContext {
                         if url.contains("api.github.com") {
                             self.record_rate_limit(&hdrs);
                         }
-                        let text = resp.text().await.map_err(|e| DomainError::Network(e.to_string()))?;
+                        let text = resp
+                            .text()
+                            .await
+                            .map_err(|e| DomainError::Network(e.to_string()))?;
                         return Ok((status, hdrs, text));
                     }
                     let err = status_to_error(status, &hdrs);
@@ -330,9 +379,13 @@ pub fn status_to_error(status: StatusCode, headers: &HeaderMap) -> DomainError {
     match status {
         StatusCode::UNAUTHORIZED => DomainError::Unauthorized,
         StatusCode::FORBIDDEN => {
-            let remaining = headers.get("x-ratelimit-remaining").and_then(|v| v.to_str().ok());
+            let remaining = headers
+                .get("x-ratelimit-remaining")
+                .and_then(|v| v.to_str().ok());
             if remaining == Some("0") {
-                DomainError::RateLimited { retry_after_secs: None }
+                DomainError::RateLimited {
+                    retry_after_secs: None,
+                }
             } else {
                 DomainError::Forbidden
             }
@@ -343,7 +396,9 @@ pub fn status_to_error(status: StatusCode, headers: &HeaderMap) -> DomainError {
                 .get("retry-after")
                 .and_then(|v| v.to_str().ok())
                 .and_then(|s| s.parse::<u64>().ok());
-            DomainError::RateLimited { retry_after_secs: retry }
+            DomainError::RateLimited {
+                retry_after_secs: retry,
+            }
         }
         _ => DomainError::Api {
             code: format!("http_{}", status.as_u16()),
@@ -376,7 +431,11 @@ pub fn normalize_host_key(host: &str) -> String {
 
 pub fn api_base_for_host(host: &str) -> String {
     let h = host.trim().trim_end_matches('/');
-    let origin = if h.contains("://") { h.to_string() } else { format!("https://{h}") };
+    let origin = if h.contains("://") {
+        h.to_string()
+    } else {
+        format!("https://{h}")
+    };
     format!("{origin}/api/v1")
 }
 

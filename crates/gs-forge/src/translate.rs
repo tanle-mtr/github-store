@@ -37,7 +37,11 @@ pub struct TranslateTarget {
 
 impl TranslateTarget {
     pub fn label(&self, is_zh: bool) -> String {
-        if is_zh { self.label_zh.clone() } else { self.label_en.clone() }
+        if is_zh {
+            self.label_zh.clone()
+        } else {
+            self.label_en.clone()
+        }
     }
 }
 
@@ -45,7 +49,10 @@ pub fn normalize_locale(raw: &str) -> String {
     let s = raw.trim();
     let cut = s.split(['.', '@']).next().unwrap_or(s).trim();
     let normalized = cut.replace('_', "-");
-    if normalized.is_empty() || normalized.eq_ignore_ascii_case("c") || normalized.eq_ignore_ascii_case("posix") {
+    if normalized.is_empty()
+        || normalized.eq_ignore_ascii_case("c")
+        || normalized.eq_ignore_ascii_case("posix")
+    {
         "en-US".to_string()
     } else {
         normalized
@@ -108,14 +115,16 @@ pub fn target_for_locale(raw_locale: &str) -> TranslateTarget {
         "pl" => ("pl", "波兰语", "Polish"),
         "uk" => ("uk", "乌克兰语", "Ukrainian"),
         "sv" => ("sv", "瑞典语", "Swedish"),
-        _ => return TranslateTarget {
-            locale: loc.clone(),
-            bing_code: lang.to_string(),
-            mymemory_code: loc.split('-').next().unwrap_or(lang).to_string(),
-            libre_code: lang.to_string(),
-            label_zh: loc.clone(),
-            label_en: loc,
-        },
+        _ => {
+            return TranslateTarget {
+                locale: loc.clone(),
+                bing_code: lang.to_string(),
+                mymemory_code: loc.split('-').next().unwrap_or(lang).to_string(),
+                libre_code: lang.to_string(),
+                label_zh: loc.clone(),
+                label_en: loc,
+            }
+        }
     };
 
     TranslateTarget {
@@ -137,7 +146,8 @@ pub fn same_language(detected_source: &str, target_locale: &str) -> bool {
     fn group(s: &str) -> String {
         let n = s.trim().to_lowercase().replace('_', "-");
         if n.starts_with("zh") {
-            if n.contains("hant") || n.ends_with("-tw") || n.ends_with("-hk") || n.ends_with("-mo") {
+            if n.contains("hant") || n.ends_with("-tw") || n.ends_with("-hk") || n.ends_with("-mo")
+            {
                 "zh-hant".into()
             } else {
                 "zh-hans".into()
@@ -191,19 +201,33 @@ fn parse_bing_page(html: &str, base: &str) -> DomainResult<BingSession> {
     let iid = extract_between(html, "data-iid=\"", "\"")
         .unwrap_or("SERP.5023")
         .to_string();
-    let pos = html
-        .find("params_AbusePreventionHelper")
-        .ok_or_else(|| DomainError::Parse("Bing page missing AbusePreventionHelper params".into()))?;
+    let pos = html.find("params_AbusePreventionHelper").ok_or_else(|| {
+        DomainError::Parse("Bing page missing AbusePreventionHelper params".into())
+    })?;
     let tail = &html[pos..];
-    let lbr = tail.find('[').ok_or_else(|| DomainError::Parse("Bing params missing [".into()))?;
-    let rbr = tail.find(']').ok_or_else(|| DomainError::Parse("Bing params missing ]".into()))?;
+    let lbr = tail
+        .find('[')
+        .ok_or_else(|| DomainError::Parse("Bing params missing [".into()))?;
+    let rbr = tail
+        .find(']')
+        .ok_or_else(|| DomainError::Parse("Bing params missing ]".into()))?;
     let arr: Value = serde_json::from_str(&tail[lbr..=rbr])
         .map_err(|e| DomainError::Parse(format!("Bing params JSON: {e}")))?;
-    let key = arr.get(0).and_then(|v| v.as_i64()).map(|n| n.to_string())
+    let key = arr
+        .get(0)
+        .and_then(|v| v.as_i64())
+        .map(|n| n.to_string())
         .ok_or_else(|| DomainError::Parse("Bing key missing".into()))?;
-    let token = arr.get(1).and_then(|v| v.as_str())
-        .ok_or_else(|| DomainError::Parse("Bing token missing".into()))?.to_string();
-    let ttl_ms = arr.get(2).and_then(|v| v.as_u64()).unwrap_or(3_600_000).clamp(60_000, 3_600_000);
+    let token = arr
+        .get(1)
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| DomainError::Parse("Bing token missing".into()))?
+        .to_string();
+    let ttl_ms = arr
+        .get(2)
+        .and_then(|v| v.as_u64())
+        .unwrap_or(3_600_000)
+        .clamp(60_000, 3_600_000);
     let valid_ms = ttl_ms * 4 / 5;
     Ok(BingSession {
         key,
@@ -233,9 +257,16 @@ pub fn split_preserving(text: &str, max_chars: usize) -> Vec<String> {
         }
         // Prefer last newline (include it), else last space (include it).
         let window = &total[i..end];
-        let split_at = window.iter().rposition(|c| *c == '\n')
+        let split_at = window
+            .iter()
+            .rposition(|c| *c == '\n')
             .map(|p| p + 1)
-            .or_else(|| window.iter().rposition(|c| c.is_whitespace()).map(|p| p + 1))
+            .or_else(|| {
+                window
+                    .iter()
+                    .rposition(|c| c.is_whitespace())
+                    .map(|p| p + 1)
+            })
             .filter(|p| *p > max_chars / 4)
             .unwrap_or(max_chars);
         out.push(total[i..i + split_at].iter().collect());
@@ -304,7 +335,10 @@ impl TranslationService {
                     Ok(html) => parse_bing_page(&html, base),
                     Err(e) => Err(DomainError::Network(e.to_string())),
                 },
-                Ok(Ok(resp)) => Err(DomainError::Network(format!("Bing translator page HTTP {}", resp.status()))),
+                Ok(Ok(resp)) => Err(DomainError::Network(format!(
+                    "Bing translator page HTTP {}",
+                    resp.status()
+                ))),
                 Ok(Err(e)) => Err(DomainError::Network(format!("Bing translator page: {e}"))),
                 Err(_) => Err(DomainError::Timeout),
             };
@@ -326,7 +360,12 @@ impl TranslationService {
         Err(last_err)
     }
 
-    async fn bing_chunk_once(&self, session: &BingSession, text: &str, target_bing: &str) -> DomainResult<(String, String)> {
+    async fn bing_chunk_once(
+        &self,
+        session: &BingSession,
+        text: &str,
+        target_bing: &str,
+    ) -> DomainResult<(String, String)> {
         let url = format!(
             "{}/ttranslatev3?isVertical=1&IG={}&IID={}",
             session.base, session.ig, session.iid
@@ -343,7 +382,10 @@ impl TranslationService {
         let resp = client
             .post(&url)
             .header(reqwest::header::USER_AGENT, BROWSER_UA)
-            .header(reqwest::header::REFERER, format!("{}/translator", session.base))
+            .header(
+                reqwest::header::REFERER,
+                format!("{}/translator", session.base),
+            )
             .header(reqwest::header::ORIGIN, session.base.as_str())
             .form(&form)
             .timeout(Duration::from_secs(25))
@@ -352,27 +394,47 @@ impl TranslationService {
             .map_err(|e| DomainError::Network(format!("Bing translate request: {e}")))?;
         let status = resp.status();
         if !status.is_success() {
-            return Err(DomainError::Network(format!("Bing translate HTTP {status}")));
+            return Err(DomainError::Network(format!(
+                "Bing translate HTTP {status}"
+            )));
         }
-        let body = resp.text().await.map_err(|e| DomainError::Network(e.to_string()))?;
+        let body = resp
+            .text()
+            .await
+            .map_err(|e| DomainError::Network(e.to_string()))?;
         if body.contains("\"ShowCaptcha\":true") {
-            return Err(DomainError::RateLimited { retry_after_secs: Some(60) });
+            return Err(DomainError::RateLimited {
+                retry_after_secs: Some(60),
+            });
         }
         let val: Value = serde_json::from_str(&body)
             .map_err(|e| DomainError::Parse(format!("Bing translate non-JSON response: {e}")))?;
-        let arr = val.as_array()
-            .ok_or_else(|| DomainError::Parse(format!("Bing unexpected payload: {}", body.chars().take(120).collect::<String>())))?;
+        let arr = val.as_array().ok_or_else(|| {
+            DomainError::Parse(format!(
+                "Bing unexpected payload: {}",
+                body.chars().take(120).collect::<String>()
+            ))
+        })?;
         let mut out_text = String::new();
         let mut src_lang = String::new();
         for item in arr {
-            if let Some(t) = item.get("translations").and_then(|v| v.get(0)).and_then(|v| v.get("text")).and_then(|v| v.as_str()) {
+            if let Some(t) = item
+                .get("translations")
+                .and_then(|v| v.get(0))
+                .and_then(|v| v.get("text"))
+                .and_then(|v| v.as_str())
+            {
                 if !out_text.is_empty() {
                     out_text.push('\n');
                 }
                 out_text.push_str(t);
             }
             if src_lang.is_empty() {
-                if let Some(s) = item.get("detectedLanguage").and_then(|v| v.get("language")).and_then(|v| v.as_str()) {
+                if let Some(s) = item
+                    .get("detectedLanguage")
+                    .and_then(|v| v.get("language"))
+                    .and_then(|v| v.as_str())
+                {
                     src_lang = s.to_string();
                 }
             }
@@ -383,7 +445,11 @@ impl TranslationService {
         Ok((out_text, src_lang))
     }
 
-    pub async fn translate_bing(&self, text: &str, target: &TranslateTarget) -> DomainResult<TranslationOutcome> {
+    pub async fn translate_bing(
+        &self,
+        text: &str,
+        target: &TranslateTarget,
+    ) -> DomainResult<TranslationOutcome> {
         let pieces = split_preserving(text, MAX_BING_CHUNK_CHARS);
         let mut final_text = String::new();
         let mut source_lang = String::new();
@@ -395,11 +461,15 @@ impl TranslationService {
                 continue;
             }
             let mut session = self.get_bing_session(false).await?;
-            let mut attempt = self.bing_chunk_once(&session, piece, &target.bing_code).await;
+            let mut attempt = self
+                .bing_chunk_once(&session, piece, &target.bing_code)
+                .await;
             if attempt.is_err() {
                 // Refresh session token once and retry.
                 session = self.get_bing_session(true).await?;
-                attempt = self.bing_chunk_once(&session, piece, &target.bing_code).await;
+                attempt = self
+                    .bing_chunk_once(&session, piece, &target.bing_code)
+                    .await;
             }
             let (t, src) = attempt?;
             if source_lang.is_empty() {
@@ -415,18 +485,32 @@ impl TranslationService {
 
         let skipped = !source_lang.is_empty() && same_language(&source_lang, &target.locale);
         Ok(TranslationOutcome {
-            text: if skipped { text.to_string() } else { final_text },
+            text: if skipped {
+                text.to_string()
+            } else {
+                final_text
+            },
             provider: "Bing (免费 LLM 增强)".to_string(),
             source_lang,
             skipped,
         })
     }
 
-    pub async fn translate_mymemory(&self, text: &str, source_hint: &str, target: &TranslateTarget, email: &str) -> DomainResult<TranslationOutcome> {
+    pub async fn translate_mymemory(
+        &self,
+        text: &str,
+        source_hint: &str,
+        target: &TranslateTarget,
+        email: &str,
+    ) -> DomainResult<TranslationOutcome> {
         let pieces = split_preserving(text, MAX_MYMEMORY_CHUNK_CHARS);
         let mut out = String::new();
         let mut detected_source = String::new();
-        let src_code = if source_hint.trim().is_empty() { "en" } else { source_hint };
+        let src_code = if source_hint.trim().is_empty() {
+            "en"
+        } else {
+            source_hint
+        };
         let langpair = format!("{}|{}", mymemory_lang(src_code), target.mymemory_code);
 
         for piece in &pieces {
@@ -435,7 +519,8 @@ impl TranslationService {
                 continue;
             }
             let client = self.http.client();
-            let mut query: Vec<(&str, &str)> = vec![("q", piece.as_str()), ("langpair", langpair.as_str())];
+            let mut query: Vec<(&str, &str)> =
+                vec![("q", piece.as_str()), ("langpair", langpair.as_str())];
             if !email.trim().is_empty() {
                 query.push(("de", email.trim()));
             }
@@ -448,16 +533,39 @@ impl TranslationService {
                 .await
                 .map_err(|e| DomainError::Network(format!("MyMemory request: {e}")))?;
             if !resp.status().is_success() {
-                return Err(DomainError::Network(format!("MyMemory HTTP {}", resp.status())));
+                return Err(DomainError::Network(format!(
+                    "MyMemory HTTP {}",
+                    resp.status()
+                )));
             }
-            let val: Value = resp.json().await.map_err(|e| DomainError::Parse(e.to_string()))?;
-            let status_code = val.get("responseStatus").and_then(|v| v.as_i64().or_else(|| v.as_str().and_then(|s| s.parse().ok()))).unwrap_or(0);
-            let t = val.get("responseData").and_then(|v| v.get("translatedText")).and_then(|v| v.as_str()).unwrap_or("");
+            let val: Value = resp
+                .json()
+                .await
+                .map_err(|e| DomainError::Parse(e.to_string()))?;
+            let status_code = val
+                .get("responseStatus")
+                .and_then(|v| {
+                    v.as_i64()
+                        .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
+                })
+                .unwrap_or(0);
+            let t = val
+                .get("responseData")
+                .and_then(|v| v.get("translatedText"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
             if status_code != 200 || t.starts_with("MYMEMORY WARNING") {
-                return Err(DomainError::RateLimited { retry_after_secs: None });
+                return Err(DomainError::RateLimited {
+                    retry_after_secs: None,
+                });
             }
             if detected_source.is_empty() {
-                if let Some(s) = val.get("matches").and_then(|m| m.get(0)).and_then(|m| m.get("source")).and_then(|v| v.as_str()) {
+                if let Some(s) = val
+                    .get("matches")
+                    .and_then(|m| m.get(0))
+                    .and_then(|m| m.get("source"))
+                    .and_then(|v| v.as_str())
+                {
                     detected_source = s.to_string();
                 }
             }
@@ -469,7 +577,8 @@ impl TranslationService {
         if out.is_empty() {
             return Err(DomainError::Parse("MyMemory empty response".into()));
         }
-        let skipped = !detected_source.is_empty() && same_language(&detected_source, &target.locale);
+        let skipped =
+            !detected_source.is_empty() && same_language(&detected_source, &target.locale);
         Ok(TranslationOutcome {
             text: if skipped { text.to_string() } else { out },
             provider: "MyMemory (官方免费)".to_string(),
@@ -478,16 +587,27 @@ impl TranslationService {
         })
     }
 
-    pub async fn translate_libre(&self, text: &str, target: &TranslateTarget, base_url: &str) -> DomainResult<TranslationOutcome> {
+    pub async fn translate_libre(
+        &self,
+        text: &str,
+        target: &TranslateTarget,
+        base_url: &str,
+    ) -> DomainResult<TranslationOutcome> {
         let trimmed = base_url.trim().trim_end_matches('/');
-        let endpoint = if trimmed.ends_with("/translate") { trimmed.to_string() } else { format!("{trimmed}/translate") };
+        let endpoint = if trimmed.ends_with("/translate") {
+            trimmed.to_string()
+        } else {
+            format!("{trimmed}/translate")
+        };
         let body = serde_json::json!({
             "q": text,
             "source": "auto",
             "target": target.libre_code,
             "format": "text",
         });
-        let resp = self.http.client()
+        let resp = self
+            .http
+            .client()
             .post(&endpoint)
             .json(&body)
             .timeout(Duration::from_secs(25))
@@ -495,12 +615,23 @@ impl TranslationService {
             .await
             .map_err(|e| DomainError::Network(format!("LibreTranslate request: {e}")))?;
         if !resp.status().is_success() {
-            return Err(DomainError::Network(format!("LibreTranslate HTTP {}", resp.status())));
+            return Err(DomainError::Network(format!(
+                "LibreTranslate HTTP {}",
+                resp.status()
+            )));
         }
-        let val: Value = resp.json().await.map_err(|e| DomainError::Parse(e.to_string()))?;
-        let t = val.get("translatedText").and_then(|v| v.as_str()).unwrap_or("");
+        let val: Value = resp
+            .json()
+            .await
+            .map_err(|e| DomainError::Parse(e.to_string()))?;
+        let t = val
+            .get("translatedText")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
         if t.is_empty() {
-            return Err(DomainError::Parse("LibreTranslate missing translatedText".into()));
+            return Err(DomainError::Parse(
+                "LibreTranslate missing translatedText".into(),
+            ));
         }
         Ok(TranslationOutcome {
             text: t.to_string(),
@@ -511,7 +642,13 @@ impl TranslationService {
     }
 
     /// Full auto-fallback chain. Never touches the OS proxy (uses HttpContext client).
-    pub async fn translate_text(&self, text: &str, target: &TranslateTarget, libre_url: &str, my_email: &str) -> DomainResult<TranslationOutcome> {
+    pub async fn translate_text(
+        &self,
+        text: &str,
+        target: &TranslateTarget,
+        libre_url: &str,
+        my_email: &str,
+    ) -> DomainResult<TranslationOutcome> {
         if text.trim().is_empty() {
             return Ok(TranslationOutcome {
                 text: text.to_string(),
@@ -535,7 +672,8 @@ impl TranslationService {
         }
 
         let src_hint = "en";
-        self.translate_mymemory(text, src_hint, target, my_email).await
+        self.translate_mymemory(text, src_hint, target, my_email)
+            .await
     }
 }
 

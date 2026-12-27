@@ -32,24 +32,87 @@ impl TopicCategory {
     pub fn match_topics(&self) -> &'static [&'static str] {
         match self {
             Self::Privacy => &[
-                "privacy", "security", "encryption", "vpn", "firewall", "password-manager",
-                "privacy-tools", "e2ee", "secure", "anonymity", "tor", "pgp", "2fa", "auth",
+                "privacy",
+                "security",
+                "encryption",
+                "vpn",
+                "firewall",
+                "password-manager",
+                "privacy-tools",
+                "e2ee",
+                "secure",
+                "anonymity",
+                "tor",
+                "pgp",
+                "2fa",
+                "auth",
             ],
             Self::Media => &[
-                "music-player", "video-player", "media", "podcast", "streaming", "audio", "video",
-                "media-player", "music", "player", "mpv", "vlc", "recorder", "screen-recorder", "gallery",
+                "music-player",
+                "video-player",
+                "media",
+                "podcast",
+                "streaming",
+                "audio",
+                "video",
+                "media-player",
+                "music",
+                "player",
+                "mpv",
+                "vlc",
+                "recorder",
+                "screen-recorder",
+                "gallery",
             ],
             Self::Productivity => &[
-                "productivity", "file-manager", "notes", "launcher", "keyboard", "browser", "calendar",
-                "todo", "note-taking", "editor", "organizer", "task-manager", "markdown", "writing",
+                "productivity",
+                "file-manager",
+                "notes",
+                "launcher",
+                "keyboard",
+                "browser",
+                "calendar",
+                "todo",
+                "note-taking",
+                "editor",
+                "organizer",
+                "task-manager",
+                "markdown",
+                "writing",
             ],
             Self::Networking => &[
-                "proxy", "dns", "ad-blocker", "torrent", "downloader", "network", "ssh", "wireguard",
-                "adblock", "download-manager", "firewall", "socks5", "http-proxy", "p2p", "ftp",
+                "proxy",
+                "dns",
+                "ad-blocker",
+                "torrent",
+                "downloader",
+                "network",
+                "ssh",
+                "wireguard",
+                "adblock",
+                "download-manager",
+                "firewall",
+                "socks5",
+                "http-proxy",
+                "p2p",
+                "ftp",
             ],
             Self::DevTools => &[
-                "terminal", "developer-tools", "git-client", "editor", "cli", "ide", "devtools",
-                "code-editor", "terminal-emulator", "development", "adb", "debugger", "api-client", "shell", "sdk",
+                "terminal",
+                "developer-tools",
+                "git-client",
+                "editor",
+                "cli",
+                "ide",
+                "devtools",
+                "code-editor",
+                "terminal-emulator",
+                "development",
+                "adb",
+                "debugger",
+                "api-client",
+                "shell",
+                "sdk",
             ],
         }
     }
@@ -66,7 +129,10 @@ impl TopicCategory {
 
     pub fn matches_repo(&self, topics: &[String], description: &str, name: &str) -> bool {
         let lower_topics: Vec<String> = topics.iter().map(|t| t.to_lowercase()).collect();
-        if lower_topics.iter().any(|t| self.match_topics().contains(&t.as_str())) {
+        if lower_topics
+            .iter()
+            .any(|t| self.match_topics().contains(&t.as_str()))
+        {
             return true;
         }
         let haystack = format!("{} {}", description.to_lowercase(), name.to_lowercase());

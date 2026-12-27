@@ -23,7 +23,9 @@ pub fn line_of(tag: &str) -> String {
     let prefix = match version_re().find(&lower) {
         Some(m) => &lower[..m.start()],
         None => {
-            let idx = lower.find(|c: char| c.is_ascii_digit()).unwrap_or(lower.len());
+            let idx = lower
+                .find(|c: char| c.is_ascii_digit())
+                .unwrap_or(lower.len());
             &lower[..idx]
         }
     };
@@ -66,12 +68,19 @@ pub fn is_multi_line(releases: &[Release]) -> bool {
     false
 }
 
-pub fn same_line<'a>(releases: &'a [Release], anchor: &Release, history: &[Release]) -> Vec<&'a Release> {
+pub fn same_line<'a>(
+    releases: &'a [Release],
+    anchor: &Release,
+    history: &[Release],
+) -> Vec<&'a Release> {
     if !is_multi_line(history) {
         return releases.iter().collect();
     }
     let line = line_of(&anchor.tag_name);
-    releases.iter().filter(|r| line_of(&r.tag_name) == line).collect()
+    releases
+        .iter()
+        .filter(|r| line_of(&r.tag_name) == line)
+        .collect()
 }
 
 #[cfg(test)]
@@ -100,7 +109,11 @@ mod tests {
         assert_eq!(line_of("auth-v4.4.25"), "auth");
         assert_eq!(line_of("v1.2.3"), "");
         assert_eq!(line_of("android-1.0.0"), "");
-        let rels = vec![rel("auth-v4.4.25"), rel("locker-v1.0.0"), rel("auth-v4.4.26")];
+        let rels = vec![
+            rel("auth-v4.4.25"),
+            rel("locker-v1.0.0"),
+            rel("auth-v4.4.26"),
+        ];
         assert!(is_multi_line(&rels));
         let same = same_line(&rels, &rels[0], &rels);
         assert_eq!(same.len(), 2);

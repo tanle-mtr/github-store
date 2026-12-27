@@ -24,18 +24,31 @@ impl AuthService {
     /// GitHub Personal Access Token creation page with scopes & description ALREADY pre-selected:
     /// `https://github.com/settings/tokens/new?scopes=...&description=...`
     pub fn pre_scoped_pat_url() -> String {
-        let scopes: String = url::form_urlencoded::byte_serialize(PRE_SCOPED_TOKEN_SCOPES.as_bytes()).collect();
-        let desc: String = url::form_urlencoded::byte_serialize("GitHub Store (Rust) API Token".as_bytes()).collect();
+        let scopes: String =
+            url::form_urlencoded::byte_serialize(PRE_SCOPED_TOKEN_SCOPES.as_bytes()).collect();
+        let desc: String =
+            url::form_urlencoded::byte_serialize("GitHub Store (Rust) API Token".as_bytes())
+                .collect();
         format!("https://github.com/settings/tokens/new?scopes={scopes}&description={desc}")
     }
 
     /// GitHub OAuth web authorize URL with pre-selected scopes (`scope=...`).
     pub fn pre_scoped_oauth_url(client_id: &str) -> String {
-        let cid = if client_id.trim().is_empty() { gs_domain::DEFAULT_GITHUB_CLIENT_ID } else { client_id.trim() };
-        let scope: String = url::form_urlencoded::byte_serialize(PRE_SCOPED_OAUTH_SCOPES.as_bytes()).collect();
-        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        let cid = if client_id.trim().is_empty() {
+            gs_domain::DEFAULT_GITHUB_CLIENT_ID
+        } else {
+            client_id.trim()
+        };
+        let scope: String =
+            url::form_urlencoded::byte_serialize(PRE_SCOPED_OAUTH_SCOPES.as_bytes()).collect();
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
         let state = format!("{:032x}", nanos ^ (std::process::id() as u128));
-        format!("https://github.com/login/oauth/authorize?client_id={cid}&scope={scope}&state={state}")
+        format!(
+            "https://github.com/login/oauth/authorize?client_id={cid}&scope={scope}&state={state}"
+        )
     }
 
     /// Consumes an OAuth handoff id (or a pasted `githubstore://auth?handoff=...&state=...` redirect URL)
@@ -51,7 +64,10 @@ impl AuthService {
                 .map(|(_, v)| v.to_string())
                 .or_else(|| {
                     if raw.starts_with("http") || raw.starts_with("githubstore") {
-                        raw.rsplit('/').next().filter(|s| !s.contains('?')).map(|s| s.to_string())
+                        raw.rsplit('/')
+                            .next()
+                            .filter(|s| !s.contains('?'))
+                            .map(|s| s.to_string())
                     } else {
                         None
                     }
@@ -67,7 +83,10 @@ impl AuthService {
             return Err(DomainError::InvalidUrl("missing handoff parameter".into()));
         }
 
-        let safe_id: String = handoff_id.chars().filter(|c| c.is_alphanumeric() || matches!(c, '-' | '_')).collect();
+        let safe_id: String = handoff_id
+            .chars()
+            .filter(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
+            .collect();
         let url = format!("{}/v1/oauth/handoff/{}", gs_domain::BACKEND_ORIGIN, safe_id);
         let resp = self
             .http
@@ -84,7 +103,10 @@ impl AuthService {
                 message: Some("OAuth handoff expired or already used".into()),
             });
         }
-        let val: Value = resp.json().await.map_err(|e| DomainError::Parse(e.to_string()))?;
+        let val: Value = resp
+            .json()
+            .await
+            .map_err(|e| DomainError::Parse(e.to_string()))?;
         let token = val
             .get("access_token")
             .and_then(|t| t.as_str())
@@ -129,23 +151,40 @@ impl AuthService {
                 message: Some("device flow start failed".into()),
             });
         }
-        let val: Value = resp.json().await.map_err(|e| DomainError::Parse(e.to_string()))?;
+        let val: Value = resp
+            .json()
+            .await
+            .map_err(|e| DomainError::Parse(e.to_string()))?;
         Ok(DeviceFlowStart {
-            device_code: val.get("device_code").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            user_code: val.get("user_code").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            device_code: val
+                .get("device_code")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            user_code: val
+                .get("user_code")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
             verification_uri: val
                 .get("verification_uri")
                 .and_then(|v| v.as_str())
                 .unwrap_or("https://github.com/login/device")
                 .to_string(),
-            expires_in: val.get("expires_in").and_then(|v| v.as_u64()).unwrap_or(900),
+            expires_in: val
+                .get("expires_in")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(900),
             interval: val.get("interval").and_then(|v| v.as_u64()).unwrap_or(5),
             via_backend: false,
         })
     }
 
     async fn start_device_flow_backend(&self) -> DomainResult<DeviceFlowStart> {
-        let url = format!("{}/auth/device/start", gs_domain::BACKEND_BASE_URL.trim_end_matches('/'));
+        let url = format!(
+            "{}/auth/device/start",
+            gs_domain::BACKEND_BASE_URL.trim_end_matches('/')
+        );
         let resp = self
             .http
             .client()
@@ -159,18 +198,41 @@ impl AuthService {
         if !resp.status().is_success() {
             return Err(crate::http::status_to_error(resp.status(), resp.headers()));
         }
-        let val: Value = resp.json().await.map_err(|e| DomainError::Parse(e.to_string()))?;
+        let val: Value = resp
+            .json()
+            .await
+            .map_err(|e| DomainError::Parse(e.to_string()))?;
         Ok(DeviceFlowStart {
-            device_code: val.get("device_code").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            user_code: val.get("user_code").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            verification_uri: val.get("verification_uri").and_then(|v| v.as_str()).unwrap_or("https://github.com/login/device").to_string(),
-            expires_in: val.get("expires_in").and_then(|v| v.as_u64()).unwrap_or(899),
+            device_code: val
+                .get("device_code")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            user_code: val
+                .get("user_code")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            verification_uri: val
+                .get("verification_uri")
+                .and_then(|v| v.as_str())
+                .unwrap_or("https://github.com/login/device")
+                .to_string(),
+            expires_in: val
+                .get("expires_in")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(899),
             interval: val.get("interval").and_then(|v| v.as_u64()).unwrap_or(5),
             via_backend: true,
         })
     }
 
-    async fn poll_once(&self, client_id: &str, device_code: &str, via_backend: bool) -> DomainResult<String> {
+    async fn poll_once(
+        &self,
+        client_id: &str,
+        device_code: &str,
+        via_backend: bool,
+    ) -> DomainResult<String> {
         if via_backend {
             return self.poll_once_backend(device_code).await;
         }
@@ -190,7 +252,10 @@ impl AuthService {
             .await;
         match resp {
             Ok(r) => {
-                let val: Value = r.json().await.map_err(|e| DomainError::Parse(e.to_string()))?;
+                let val: Value = r
+                    .json()
+                    .await
+                    .map_err(|e| DomainError::Parse(e.to_string()))?;
                 Self::parse_token_or_error(&val)
             }
             Err(_) => {
@@ -201,7 +266,10 @@ impl AuthService {
     }
 
     async fn poll_once_backend(&self, device_code: &str) -> DomainResult<String> {
-        let url = format!("{}/auth/device/poll", gs_domain::BACKEND_BASE_URL.trim_end_matches('/'));
+        let url = format!(
+            "{}/auth/device/poll",
+            gs_domain::BACKEND_BASE_URL.trim_end_matches('/')
+        );
         let resp = self
             .http
             .client()
@@ -213,22 +281,38 @@ impl AuthService {
             .send()
             .await
             .map_err(|e| DomainError::Network(e.to_string()))?;
-        let val: Value = resp.json().await.map_err(|e| DomainError::Parse(e.to_string()))?;
+        let val: Value = resp
+            .json()
+            .await
+            .map_err(|e| DomainError::Parse(e.to_string()))?;
         Self::parse_token_or_error(&val)
     }
 
     fn parse_token_or_error(val: &Value) -> DomainResult<String> {
-        if let Some(token) = val.get("access_token").and_then(|t| t.as_str()).filter(|s| !s.is_empty()) {
+        if let Some(token) = val
+            .get("access_token")
+            .and_then(|t| t.as_str())
+            .filter(|s| !s.is_empty())
+        {
             return Ok(token.to_string());
         }
         match val.get("error").and_then(|e| e.as_str()).unwrap_or("") {
             "authorization_pending" => Err(DomainError::AuthorizationPending),
-            "slow_down" => Err(DomainError::RateLimited { retry_after_secs: Some(5) }),
+            "slow_down" => Err(DomainError::RateLimited {
+                retry_after_secs: Some(5),
+            }),
             "expired_token" => Err(DomainError::AuthorizationExpired),
             "access_denied" => Err(DomainError::AccessDenied),
             other => Err(DomainError::Api {
-                code: if other.is_empty() { "backend_poll_error".into() } else { other.to_string() },
-                message: val.get("error_description").and_then(|d| d.as_str()).map(|s| s.to_string()),
+                code: if other.is_empty() {
+                    "backend_poll_error".into()
+                } else {
+                    other.to_string()
+                },
+                message: val
+                    .get("error_description")
+                    .and_then(|d| d.as_str())
+                    .map(|s| s.to_string()),
             }),
         }
     }
@@ -260,7 +344,10 @@ impl AuthService {
             if Instant::now() >= deadline {
                 return Err(DomainError::AuthorizationExpired);
             }
-            match self.poll_once(client_id, &start.device_code, start.via_backend).await {
+            match self
+                .poll_once(client_id, &start.device_code, start.via_backend)
+                .await
+            {
                 Ok(token) => return Ok(token),
                 Err(DomainError::AuthorizationPending) => continue,
                 Err(DomainError::RateLimited { retry_after_secs }) => {
@@ -298,16 +385,23 @@ impl AuthService {
             return Err(DomainError::Unauthorized);
         }
         if status.is_success() {
-            let val: Value = serde_json::from_str(&body).map_err(|e| DomainError::Parse(e.to_string()))?;
+            let val: Value =
+                serde_json::from_str(&body).map_err(|e| DomainError::Parse(e.to_string()))?;
             let profile = UserProfile::from_github_json(&val);
             let login = profile.login.clone();
             self.http.set_github_token(Some(clean.to_string()));
             return Ok((login, Some(profile)));
         }
-        Err(DomainError::Api { code: format!("http_{}", status.as_u16()), message: None })
+        Err(DomainError::Api {
+            code: format!("http_{}", status.as_u16()),
+            message: None,
+        })
     }
 
-    pub async fn login_with_pat_resilient(&self, token: &str) -> DomainResult<(String, Option<UserProfile>)> {
+    pub async fn login_with_pat_resilient(
+        &self,
+        token: &str,
+    ) -> DomainResult<(String, Option<UserProfile>)> {
         let clean = token.trim();
         if clean.is_empty() {
             return Err(DomainError::Unauthorized);
@@ -324,12 +418,17 @@ impl AuthService {
 
         match res {
             Ok(resp) if resp.status().is_success() => {
-                let val: Value = resp.json().await.map_err(|e| DomainError::Parse(e.to_string()))?;
+                let val: Value = resp
+                    .json()
+                    .await
+                    .map_err(|e| DomainError::Parse(e.to_string()))?;
                 let profile = UserProfile::from_github_json(&val);
                 self.http.set_github_token(Some(clean.to_string()));
                 Ok((profile.login.clone(), Some(profile)))
             }
-            Ok(resp) if resp.status().as_u16() == 401 || resp.status().as_u16() == 403 => Err(DomainError::Unauthorized),
+            Ok(resp) if resp.status().as_u16() == 401 || resp.status().as_u16() == 403 => {
+                Err(DomainError::Unauthorized)
+            }
             Ok(_) | Err(_) => {
                 // GitHub unreachable -> save optimistically (upstream `signInWithPat`)
                 self.http.set_github_token(Some(clean.to_string()));
@@ -360,7 +459,10 @@ impl AuthService {
         if !resp.status().is_success() {
             return Err(DomainError::Unauthorized);
         }
-        let val: Value = resp.json().await.map_err(|e| DomainError::Parse(e.to_string()))?;
+        let val: Value = resp
+            .json()
+            .await
+            .map_err(|e| DomainError::Parse(e.to_string()))?;
         Ok(val
             .get("login")
             .or_else(|| val.get("username"))

@@ -12,14 +12,14 @@ import { SettingsPage } from "pages_settings.slint";
 import { DetailsView } from "details_view.slint";
 import {
     LoginDialog, ReviewDialog, AssetPickerDialog, CollectionDialog,
-    ConfirmDialog, DonateDialog, ReportDialog
+    ConfirmDialog, DonateDialog, ReportDialog, SelfUpdateDialog
 } from "dialogs.slint";
 
 export { Theme, Strings, Images }
 
 export component AppWindow inherits Window {
     title: "GitHub Store — Pure Rust";
-    icon: @image-url("icons/home.svg");
+    icon: Images.app_icon;
     preferred-width: 1180px;
     preferred-height: 660px;
     min-width: 960px;
@@ -124,6 +124,15 @@ export component AppWindow inherits Window {
     in-out property <string> settings-libre-url: "";
     in-out property <string> settings-my-email: "";
     in property <string> settings-translate-target: "";
+    in-out property <bool> show-self-update-dialog: false;
+    in property <string> self-update-version-text: "";
+    in property <string> self-update-notes-text: "";
+    in property <string> self-update-status-text: "";
+    in property <float> self-update-progress: 0.0;
+    in property <bool> self-update-busy: false;
+    in property <bool> self-update-ready: false;
+    in property <string> settings-self-update-status: "";
+    in property <string> app-current-version: "";
     in property <[MirrorRow]> settings-mirrors: [];
     in-out property <string> settings-mirror-id: "auto";
     in-out property <string> settings-custom-mirror: "";
@@ -222,6 +231,7 @@ export component AppWindow inherits Window {
     in-out property <string> toast-text: "";
     in-out property <bool> toast-visible: false;
     callback dismiss-toast();
+    callback self-update-action(string);
 
     // ---------- Unified callbacks to Rust ----------
     callback navigate-page(int);
@@ -633,6 +643,9 @@ export component AppWindow inherits Window {
                         libre-url <=> root.settings-libre-url;
                         my-email <=> root.settings-my-email;
                         translate-target: root.settings-translate-target;
+                        self-update-status: root.settings-self-update-status;
+                        app-current-version: root.app-current-version;
+                        self-update-action(a) => { root.self-update-action(a); }
                         mirrors: root.settings-mirrors;
                         mirror-id <=> root.settings-mirror-id;
                         custom-mirror <=> root.settings-custom-mirror;
@@ -790,6 +803,17 @@ export component AppWindow inherits Window {
     if root.show-donate-dialog : DonateDialog {
         width: root.width; height: root.height;
         close() => { root.show-donate-dialog = false; }
+    }
+
+    if root.show-self-update-dialog : SelfUpdateDialog {
+        width: root.width; height: root.height;
+        version-text: root.self-update-version-text;
+        notes-text: root.self-update-notes-text;
+        status-text: root.self-update-status-text;
+        progress: root.self-update-progress;
+        busy: root.self-update-busy;
+        ready: root.self-update-ready;
+        action(a) => { root.self-update-action(a); }
     }
 
     // Toast notification (auto hides via Timer)

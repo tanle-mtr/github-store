@@ -63,8 +63,13 @@ pub fn decide(
     self_attested_digest: Option<&str>,
 ) -> VerdictResult {
     let reconcilable = vm::versions_reconcilable(installed.tag.as_deref(), Some(&matched.tag));
-    let matches_skipped = skipped_tag.map(|s| vm::is_exact_same_version(Some(&matched.tag), Some(s))).unwrap_or(false);
-    let published_at_advanced = vm::published_at_after(matched.published_at.as_deref(), stored.published_at.as_deref());
+    let matches_skipped = skipped_tag
+        .map(|s| vm::is_exact_same_version(Some(&matched.tag), Some(s)))
+        .unwrap_or(false);
+    let published_at_advanced = vm::published_at_after(
+        matched.published_at.as_deref(),
+        stored.published_at.as_deref(),
+    );
     let identity_advanced = vm::asset_build_changed(
         matched.release_id,
         matched.asset_id,
@@ -77,13 +82,16 @@ pub fn decide(
     );
 
     let timestamp_tracked = vm::is_timestamp_tracked_tag(Some(&matched.tag));
-    let skip_superseded_by_new_build = matches_skipped && timestamp_tracked && (published_at_advanced || identity_advanced);
+    let skip_superseded_by_new_build =
+        matches_skipped && timestamp_tracked && (published_at_advanced || identity_advanced);
     let skip_holds = matches_skipped && !skip_superseded_by_new_build;
     let skip_became_stale = skip_superseded_by_new_build
         || (skipped_tag.is_some()
             && !matches_skipped
             && !timestamp_tracked
-            && !skipped_tag.map(|s| vm::is_timestamp_tracked_tag(Some(s))).unwrap_or(false)
+            && !skipped_tag
+                .map(|s| vm::is_timestamp_tracked_tag(Some(s)))
+                .unwrap_or(false)
             && vm::is_version_newer(Some(&matched.tag), skipped_tag));
 
     let same_tag = vm::is_exact_same_version(Some(&matched.tag), installed.tag.as_deref());
@@ -112,11 +120,13 @@ pub fn decide(
         false
     };
 
-    let device_runs_matched_release =
-        !vm::is_opaque_marker(Some(&matched.tag)) && vm::is_exact_same_version(installed.version_name.as_deref(), Some(&matched.tag));
+    let device_runs_matched_release = !vm::is_opaque_marker(Some(&matched.tag))
+        && vm::is_exact_same_version(installed.version_name.as_deref(), Some(&matched.tag));
     let device_runs_matched_commit = timestamp_tracked && device_runs_matched_release;
-    let installed_is_commit = vm::is_timestamp_tracked_tag(installed.tag.as_deref()) && !vm::is_opaque_marker(installed.tag.as_deref());
-    let same_release_still_pending = stored.was_update_available && vm::is_exact_same_version(Some(&matched.tag), stored.latest_tag.as_deref());
+    let installed_is_commit = vm::is_timestamp_tracked_tag(installed.tag.as_deref())
+        && !vm::is_opaque_marker(installed.tag.as_deref());
+    let same_release_still_pending = stored.was_update_available
+        && vm::is_exact_same_version(Some(&matched.tag), stored.latest_tag.as_deref());
 
     let tag_verdict = if used_timestamp_logic {
         timestamp_would_report
@@ -126,20 +136,30 @@ pub fn decide(
         vm::is_version_newer(Some(&matched.tag), installed.tag.as_deref())
     };
 
-    let tag_needs_self_attestation = timestamp_tracked || vm::detect_scheme(Some(&matched.tag)) == vm::Scheme::Unknown;
-    let self_attested_same_file = if let (Some(sad), Some(mad)) = (self_attested_digest, matched.asset_digest.as_deref()) {
-        if same_tag && tag_needs_self_attestation {
-            Some(sad == mad)
+    let tag_needs_self_attestation =
+        timestamp_tracked || vm::detect_scheme(Some(&matched.tag)) == vm::Scheme::Unknown;
+    let self_attested_same_file =
+        if let (Some(sad), Some(mad)) = (self_attested_digest, matched.asset_digest.as_deref()) {
+            if same_tag && tag_needs_self_attestation {
+                Some(sad == mad)
+            } else {
+                None
+            }
         } else {
             None
-        }
-    } else {
-        None
-    };
+        };
 
-    let bound_uses_timestamp = timestamp_tracked || vm::detect_scheme(Some(&matched.tag)) == vm::Scheme::Unknown;
+    let bound_uses_timestamp =
+        timestamp_tracked || vm::detect_scheme(Some(&matched.tag)) == vm::Scheme::Unknown;
     let bound_matches_installed_file = bound
-        .map(|b| is_same_file(b.asset_id, b.asset_digest.as_deref(), matched.asset_id, matched.asset_digest.as_deref()))
+        .map(|b| {
+            is_same_file(
+                b.asset_id,
+                b.asset_digest.as_deref(),
+                matched.asset_id,
+                matched.asset_digest.as_deref(),
+            )
+        })
         .unwrap_or(false);
     let installed_bytes_differ = bound
         .map(|b| {
@@ -158,7 +178,10 @@ pub fn decide(
     let same_tag_rebuild = same_tag
         && bound.is_some()
         && installed_bytes_differ
-        && vm::published_at_after(matched.published_at.as_deref(), bound.and_then(|b| b.release_published_at.as_deref()));
+        && vm::published_at_after(
+            matched.published_at.as_deref(),
+            bound.and_then(|b| b.release_published_at.as_deref()),
+        );
 
     let is_update_available = if skip_holds {
         false
@@ -211,7 +234,10 @@ mod tests {
         let skipped = decide(&installed, &stored, &newer, Some("1.1.0"), None, None);
         assert!(!skipped.is_update_available);
 
-        let older = MatchedInfo { tag: "v0.9.0".into(), ..Default::default() };
+        let older = MatchedInfo {
+            tag: "v0.9.0".into(),
+            ..Default::default()
+        };
         assert!(!decide(&installed, &stored, &older, None, None, None).is_update_available);
     }
 }

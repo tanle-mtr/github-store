@@ -6,9 +6,16 @@ use crate::utils::asset_variant::{extract_base_stem, family_globs, tag_stem, ver
 use crate::utils::version_math::{is_exact_same_version, is_version_newer};
 use crate::utils::{release_lines, version_math};
 
-pub fn is_same_app(asset_name: &str, other_asset_name: &str, asset_tag: Option<&str>, other_tag: Option<&str>) -> bool {
+pub fn is_same_app(
+    asset_name: &str,
+    other_asset_name: &str,
+    asset_tag: Option<&str>,
+    other_tag: Option<&str>,
+) -> bool {
     let stems = stems_of(asset_name, asset_tag);
-    stems_of(other_asset_name, other_tag).iter().any(|s| stems.contains(s))
+    stems_of(other_asset_name, other_tag)
+        .iter()
+        .any(|s| stems.contains(s))
 }
 
 fn stems_of(asset_name: &str, release_tag: Option<&str>) -> BTreeSet<String> {
@@ -52,7 +59,12 @@ pub enum VariantStatus {
 
 fn installed_globs(app: &InstalledApp) -> BTreeSet<String> {
     if let Some(name) = &app.installed_asset_name {
-        let globs = family_globs(name, app.installed_tag.as_deref().or(Some(&app.installed_version)));
+        let globs = family_globs(
+            name,
+            app.installed_tag
+                .as_deref()
+                .or(Some(&app.installed_version)),
+        );
         if !globs.is_empty() {
             return globs;
         }
@@ -60,7 +72,11 @@ fn installed_globs(app: &InstalledApp) -> BTreeSet<String> {
     BTreeSet::new()
 }
 
-pub fn variant_status(asset_name: &str, release_tag: Option<&str>, apps: &[InstalledApp]) -> Option<VariantStatus> {
+pub fn variant_status(
+    asset_name: &str,
+    release_tag: Option<&str>,
+    apps: &[InstalledApp],
+) -> Option<VariantStatus> {
     let globs = family_globs(asset_name, release_tag);
     let app = apps.iter().find(|app| {
         if app.pending_install {
@@ -113,25 +129,35 @@ fn version_line_major(app: &InstalledApp) -> Option<i32> {
         .or_else(|| version_major(&app.installed_version))
 }
 
-fn closest_version_line<'a>(apps: &[&'a InstalledApp], asset_name: &str) -> Option<&'a InstalledApp> {
+fn closest_version_line<'a>(
+    apps: &[&'a InstalledApp],
+    asset_name: &str,
+) -> Option<&'a InstalledApp> {
     let first = *apps.first()?;
     if apps.len() == 1 {
         return Some(first);
     }
     let major = version_major(asset_name)?;
-    apps.iter().find(|a| version_line_major(a) == Some(major)).copied().or(Some(first))
+    apps.iter()
+        .find(|a| version_line_major(a) == Some(major))
+        .copied()
+        .or(Some(first))
 }
 
 fn is_rename(from_asset_name: &str, to_asset_name: &str, release_history: &[Release]) -> bool {
-    let newest_with_old = release_history
-        .iter()
-        .position(|r| r.assets.iter().any(|a| is_same_app(&a.name, from_asset_name, None, None)));
+    let newest_with_old = release_history.iter().position(|r| {
+        r.assets
+            .iter()
+            .any(|a| is_same_app(&a.name, from_asset_name, None, None))
+    });
     let Some(nwo) = newest_with_old else {
         return true;
     };
-    let oldest_with_new = release_history
-        .iter()
-        .rposition(|r| r.assets.iter().any(|a| is_same_app(&a.name, to_asset_name, None, None)));
+    let oldest_with_new = release_history.iter().rposition(|r| {
+        r.assets
+            .iter()
+            .any(|a| is_same_app(&a.name, to_asset_name, None, None))
+    });
     let Some(own) = oldest_with_new else {
         return true;
     };
@@ -154,13 +180,18 @@ pub fn owner_of<'a>(
     }
     let by_filter: Vec<&InstalledApp> = apps
         .iter()
-        .filter(|app| AssetFilter::parse(app.asset_filter_regex.as_deref()).map(|f| f.matches(asset_name)).unwrap_or(false))
+        .filter(|app| {
+            AssetFilter::parse(app.asset_filter_regex.as_deref())
+                .map(|f| f.matches(asset_name))
+                .unwrap_or(false)
+        })
         .collect();
     if !by_filter.is_empty() {
         return closest_version_line(&by_filter, asset_name);
     }
 
-    let candidates: Vec<&InstalledApp> = apps.iter().filter(|app| can_own(app, asset_name)).collect();
+    let candidates: Vec<&InstalledApp> =
+        apps.iter().filter(|app| can_own(app, asset_name)).collect();
     let globs = family_globs(asset_name, release_tag);
     if !globs.is_empty() {
         let by_glob: Vec<&InstalledApp> = candidates
@@ -194,7 +225,11 @@ pub fn owner_of<'a>(
                 && app
                     .installed_asset_name
                     .as_deref()
-                    .map(|own| release_assets.iter().all(|it| !is_same_app(&it.name, own, release_tag, app.installed_tag.as_deref())))
+                    .map(|own| {
+                        release_assets.iter().all(|it| {
+                            !is_same_app(&it.name, own, release_tag, app.installed_tag.as_deref())
+                        })
+                    })
                     .unwrap_or(true)
         })
         .collect();
@@ -267,9 +302,22 @@ mod tests {
 
     #[test]
     fn ownership_by_stem_and_filter() {
-        assert!(is_same_app("App-1.0.0-win.exe", "App-2.0.0-win.exe", Some("v1.0.0"), Some("v2.0.0")));
-        assert!(!is_same_app("Foo-1.0.0.exe", "Bar-1.0.0.exe", Some("v1.0.0"), Some("v1.0.0")));
-        let apps = vec![app("Foo", "Foo-1.0.0-win.exe"), app("Bar", "Bar-1.0.0-win.exe")];
+        assert!(is_same_app(
+            "App-1.0.0-win.exe",
+            "App-2.0.0-win.exe",
+            Some("v1.0.0"),
+            Some("v2.0.0")
+        ));
+        assert!(!is_same_app(
+            "Foo-1.0.0.exe",
+            "Bar-1.0.0.exe",
+            Some("v1.0.0"),
+            Some("v1.0.0")
+        ));
+        let apps = vec![
+            app("Foo", "Foo-1.0.0-win.exe"),
+            app("Bar", "Bar-1.0.0-win.exe"),
+        ];
         let owner = owner_of("Foo-2.0.0-win.exe", &apps, &[], &[], Some("v2.0.0")).unwrap();
         assert_eq!(owner.app_name, "Foo");
         assert_eq!(owner.install_kind, InstallKind::InstallerExe);

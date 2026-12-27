@@ -30,16 +30,45 @@ fn patterns() -> &'static Patterns {
         universal: boundary(&["universal", "noarch", "all-arch", "fat", "any"]),
         x86_64: boundary(&["x86[_-]64", "amd64", "win64", "x64"]),
         arm64: boundary(&[
-            "aarch64", "arm64", "arm64-v8a", "armv8a", "armv8l", "armv8", "arm-v8", "v8a",
+            "aarch64",
+            "arm64",
+            "arm64-v8a",
+            "armv8a",
+            "armv8l",
+            "armv8",
+            "arm-v8",
+            "v8a",
         ]),
         x86: boundary(&["i386", "i586", "i686", "ia32", "win32", "x86", "386"]),
         arm: boundary(&[
-            "armeabi-v7a", "armeabi", "armv7l", "armv7a", "armv7", "armv6l", "armv6", "armhf", "armel",
-            "arm-v7", "arm32", "v7a", "arm",
+            "armeabi-v7a",
+            "armeabi",
+            "armv7l",
+            "armv7a",
+            "armv7",
+            "armv6l",
+            "armv6",
+            "armhf",
+            "armel",
+            "arm-v7",
+            "arm32",
+            "v7a",
+            "arm",
         ]),
         foreign: boundary(&[
-            "riscv64", "riscv", "ppc64le", "ppc64", "powerpc", "ppc", "s390x", "loong64", "loongarch",
-            "mips64", "mips", "sparc64", "sparc",
+            "riscv64",
+            "riscv",
+            "ppc64le",
+            "ppc64",
+            "powerpc",
+            "ppc",
+            "s390x",
+            "loong64",
+            "loongarch",
+            "mips64",
+            "mips",
+            "sparc64",
+            "sparc",
         ]),
     })
 }
@@ -91,12 +120,30 @@ mod tests {
 
     #[test]
     fn arch_detection() {
-        assert_eq!(match_architecture("app-x86_64.exe"), ArchMatch::Known(Arch::X86_64));
-        assert_eq!(match_architecture("app-amd64.deb"), ArchMatch::Known(Arch::X86_64));
-        assert_eq!(match_architecture("app-aarch64.dmg"), ArchMatch::Known(Arch::Aarch64));
-        assert_eq!(match_architecture("app-arm64-v8a.apk"), ArchMatch::Known(Arch::Aarch64));
-        assert_eq!(match_architecture("app-win32.exe"), ArchMatch::Known(Arch::X86));
-        assert_eq!(match_architecture("app-armv7.apk"), ArchMatch::Known(Arch::Arm));
+        assert_eq!(
+            match_architecture("app-x86_64.exe"),
+            ArchMatch::Known(Arch::X86_64)
+        );
+        assert_eq!(
+            match_architecture("app-amd64.deb"),
+            ArchMatch::Known(Arch::X86_64)
+        );
+        assert_eq!(
+            match_architecture("app-aarch64.dmg"),
+            ArchMatch::Known(Arch::Aarch64)
+        );
+        assert_eq!(
+            match_architecture("app-arm64-v8a.apk"),
+            ArchMatch::Known(Arch::Aarch64)
+        );
+        assert_eq!(
+            match_architecture("app-win32.exe"),
+            ArchMatch::Known(Arch::X86)
+        );
+        assert_eq!(
+            match_architecture("app-armv7.apk"),
+            ArchMatch::Known(Arch::Arm)
+        );
         assert_eq!(match_architecture("app-riscv64.deb"), ArchMatch::Foreign);
         assert_eq!(match_architecture("setup.exe"), ArchMatch::Universal);
         assert!(is_compatible("app-x86.exe", Arch::X86_64));

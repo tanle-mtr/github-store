@@ -14,6 +14,8 @@ use tokio::io::AsyncWriteExt;
 use gs_domain::utils::version_math;
 use gs_forge::HttpContext;
 
+use slint::ComponentHandle;
+
 use crate::controller::Controller;
 
 pub const SELF_OWNER: &str = "tanle-mtr";

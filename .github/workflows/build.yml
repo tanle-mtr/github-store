@@ -53,24 +53,24 @@ jobs:
     needs: test
     strategy:
       fail-fast: false
-    matrix:
-      include:
-        - os: windows-latest
-          target: x86_64-pc-windows-msvc
-          kind: windows
-          artifact_name: github-store-windows-x86_64
-        - os: macos-14
-          target: aarch64-apple-darwin
-          kind: macos
-          artifact_name: github-store-macos-arm64
-        - os: macos-13
-          target: x86_64-apple-darwin
-          kind: macos
-          artifact_name: github-store-macos-x86_64
-        - os: ubuntu-latest
-          target: x86_64-unknown-linux-gnu
-          kind: linux
-          artifact_name: github-store-linux-x86_64
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            kind: windows
+            artifact_name: github-store-windows-x86_64
+          - os: macos-14
+            target: aarch64-apple-darwin
+            kind: macos
+            artifact_name: github-store-macos-arm64
+          - os: macos-13
+            target: x86_64-apple-darwin
+            kind: macos
+            artifact_name: github-store-macos-x86_64
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            kind: linux
+            artifact_name: github-store-linux-x86_64
 
     runs-on: ${{ matrix.os }}
     steps:

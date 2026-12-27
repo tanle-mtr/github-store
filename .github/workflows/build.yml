@@ -59,11 +59,11 @@ jobs:
             target: x86_64-pc-windows-msvc
             kind: windows
             artifact_name: github-store-windows-x86_64
-          - os: macos-14
+          - os: macos-15
             target: aarch64-apple-darwin
             kind: macos
             artifact_name: github-store-macos-arm64
-          - os: macos-13
+          - os: macos-15-intel
             target: x86_64-apple-darwin
             kind: macos
             artifact_name: github-store-macos-x86_64
@@ -209,7 +209,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -220,13 +220,24 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Ensure Android platform & build-tools 35
+      - name: Accept licenses & ensure Android platform/build-tools 35 (preinstalled SDK)
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          set -uo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "SDK_ROOT=$SDK_ROOT"
+          ls -la "$SDK_ROOT" || true
+          SDKM="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -f "$SDKM" ]; then
+            SDKM=$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort | tail -1)
+          fi
+          echo "sdkmanager=$SDKM"
+          if [ -z "$SDKM" ] || [ ! -f "$SDKM" ]; then
+            echo "No sdkmanager found in preinstalled Android SDK" >&2
+            exit 1
+          fi
+          (yes 2>/dev/null || true) | "$SDKM" --licenses >/dev/null 2>&1 || true
+          set -e
+          "$SDKM" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Cross-compile Rust Android cdylib
         run: |

@@ -1,0 +1,62 @@
+[package]
+name = "github-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+default-run = "github-store"
+
+[lib]
+name = "github_store"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "github-store"
+path = "src/main.rs"
+
+[dependencies]
+gs-domain.workspace = true
+gs-forge.workspace = true
+gs-store.workspace = true
+gs-download.workspace = true
+gs-install.workspace = true
+
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+dirs.workspace = true
+uuid.workspace = true
+log.workspace = true
+env_logger.workspace = true
+pulldown-cmark.workspace = true
+image.workspace = true
+open.workspace = true
+reqwest.workspace = true
+base64.workspace = true
+regex.workspace = true
+hex = "0.4"
+url = "2"
+futures = "0.3"
+sha2 = "0.10"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+slint = { version = "1.19" }
+arboard.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { version = "1.19", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-android-activity-06",
+    "renderer-femtovg",
+] }
+jni = "0.21"
+
+[build-dependencies]
+slint-build = "1.19"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"

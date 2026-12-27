@@ -1,0 +1,4 @@
+// Top-level build file — zero Kotlin/Java plugin required because the app uses Android's native NativeActivity
+plugins {
+    id 'com.android.application' version '8.6.1' apply false
+}

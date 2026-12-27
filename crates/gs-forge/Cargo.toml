@@ -1,0 +1,23 @@
+[package]
+name = "gs-forge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+gs-domain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+url.workspace = true
+chrono.workspace = true
+base64.workspace = true
+log.workspace = true
+futures.workspace = true
+sys-locale.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full", "test-util"] }

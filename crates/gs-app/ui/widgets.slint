@@ -1,0 +1,362 @@
+import { LineEdit, TextEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+
+component IconImg inherits Image {
+    in property <string> nm;
+    in property <color> tint: Theme.text;
+    colorize: root.tint;
+    width: 100%;
+    height: 100%;
+}
+
+export component AppIcon inherits Rectangle {
+    in property <string> name: "";
+    in property <color> tint: Theme.text;
+    in property <length> icon-size: 20px;
+    width: root.icon-size;
+    height: root.icon-size;
+
+    if root.name == "home" : IconImg { nm: "home"; tint: root.tint; source: @image-url("icons/home.svg"); }
+    if root.name == "search" : IconImg { nm: "search"; tint: root.tint; source: @image-url("icons/search.svg"); }
+    if root.name == "grid" : IconImg { nm: "grid"; tint: root.tint; source: @image-url("icons/grid.svg"); }
+    if root.name == "heart" : IconImg { nm: "heart"; tint: root.tint; source: @image-url("icons/heart.svg"); }
+    if root.name == "heart-fill" : IconImg { nm: "heart-fill"; tint: root.tint; source: @image-url("icons/heart-fill.svg"); }
+    if root.name == "star" : IconImg { nm: "star"; tint: root.tint; source: @image-url("icons/star.svg"); }
+    if root.name == "star-fill" : IconImg { nm: "star-fill"; tint: root.tint; source: @image-url("icons/star-fill.svg"); }
+    if root.name == "download" : IconImg { nm: "download"; tint: root.tint; source: @image-url("icons/download.svg"); }
+    if root.name == "user" : IconImg { nm: "user"; tint: root.tint; source: @image-url("icons/user.svg"); }
+    if root.name == "settings" : IconImg { nm: "settings"; tint: root.tint; source: @image-url("icons/settings.svg"); }
+    if root.name == "refresh" : IconImg { nm: "refresh"; tint: root.tint; source: @image-url("icons/refresh.svg"); }
+    if root.name == "arrow-left" : IconImg { nm: "arrow-left"; tint: root.tint; source: @image-url("icons/arrow-left.svg"); }
+    if root.name == "close" : IconImg { nm: "close"; tint: root.tint; source: @image-url("icons/close.svg"); }
+    if root.name == "play" : IconImg { nm: "play"; tint: root.tint; source: @image-url("icons/play.svg"); }
+    if root.name == "pause" : IconImg { nm: "pause"; tint: root.tint; source: @image-url("icons/pause.svg"); }
+    if root.name == "trash" : IconImg { nm: "trash"; tint: root.tint; source: @image-url("icons/trash.svg"); }
+    if root.name == "external" : IconImg { nm: "external"; tint: root.tint; source: @image-url("icons/external.svg"); }
+    if root.name == "check" : IconImg { nm: "check"; tint: root.tint; source: @image-url("icons/check.svg"); }
+    if root.name == "plus" : IconImg { nm: "plus"; tint: root.tint; source: @image-url("icons/plus.svg"); }
+    if root.name == "code" : IconImg { nm: "code"; tint: root.tint; source: @image-url("icons/code.svg"); }
+    if root.name == "folder" : IconImg { nm: "folder"; tint: root.tint; source: @image-url("icons/folder.svg"); }
+    if root.name == "moon" : IconImg { nm: "moon"; tint: root.tint; source: @image-url("icons/moon.svg"); }
+    if root.name == "sun" : IconImg { nm: "sun"; tint: root.tint; source: @image-url("icons/sun.svg"); }
+    if root.name == "gift" : IconImg { nm: "gift"; tint: root.tint; source: @image-url("icons/gift.svg"); }
+    if root.name == "bell" : IconImg { nm: "bell"; tint: root.tint; source: @image-url("icons/bell.svg"); }
+    if root.name == "chevron-right" : IconImg { nm: "chevron-right"; tint: root.tint; source: @image-url("icons/chevron-right.svg"); }
+    if root.name == "copy" : IconImg { nm: "copy"; tint: root.tint; source: @image-url("icons/copy.svg"); }
+    if root.name == "link" : IconImg { nm: "link"; tint: root.tint; source: @image-url("icons/link.svg"); }
+    if root.name == "shield" : IconImg { nm: "shield"; tint: root.tint; source: @image-url("icons/shield.svg"); }
+    if root.name == "sliders" : IconImg { nm: "sliders"; tint: root.tint; source: @image-url("icons/sliders.svg"); }
+    if root.name == "logout" : IconImg { nm: "logout"; tint: root.tint; source: @image-url("icons/logout.svg"); }
+    if root.name == "filter" : IconImg { nm: "filter"; tint: root.tint; source: @image-url("icons/filter.svg"); }
+    if root.name == "upload" : IconImg { nm: "upload"; tint: root.tint; source: @image-url("icons/upload.svg"); }
+    if root.name == "lock" : IconImg { nm: "lock"; tint: root.tint; source: @image-url("icons/lock.svg"); }
+}
+
+export component AppButton inherits Rectangle {
+    in property <string> label: "";
+    in property <string> icon-name: "";
+    in property <int> variant: 0;
+    in property <bool> compact: false;
+    in property <bool> small: false;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: root.small ? 32px : (root.compact ? 36px : 42px);
+    width: Math.max(56px, lbl.preferred-width + (root.icon-name != "" ? 24px : 0px) + (root.small ? 24px : (root.compact ? 30px : 38px)));
+    border-radius: Theme.r-pill;
+    background: !root.enabled ? Theme.surface2 :
+                (root.variant == 0 ? (ta.has-hover ? Theme.primary : Theme.primary) :
+                 root.variant == 1 ? (ta.has-hover ? Theme.surface3 : Theme.surface2) :
+                 root.variant == 3 ? (ta.has-hover ? Theme.danger-soft : Theme.danger-soft) :
+                 (ta.has-hover ? Theme.surface2 : transparent));
+
+    border-width: root.variant == 2 ? 1px : 0px;
+    border-color: Theme.border;
+
+    animate background { duration: Theme.anim-dur; }
+
+    HorizontalLayout {
+        alignment: center;
+        spacing: 7px;
+        padding-left: root.small ? 8px : 10px;
+        padding-right: root.small ? 8px : 10px;
+
+        if root.icon-name != "" : AppIcon {
+            name: root.icon-name;
+            icon-size: root.small ? 15px : 17px;
+            tint: !root.enabled ? Theme.muted :
+                   (root.variant == 0 ? Theme.on-primary :
+                    root.variant == 3 ? Theme.danger :
+                    Theme.text);
+            y: (parent.height - self.height) / 2;
+        }
+
+        lbl := Text {
+            text: root.label;
+            color: !root.enabled ? Theme.muted :
+                   (root.variant == 0 ? Theme.on-primary :
+                    root.variant == 3 ? Theme.danger :
+                    Theme.text);
+            font-size: root.small ? 12px : 13.5px;
+            font-weight: root.variant == 0 ? 700 : 500;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Chip inherits Rectangle {
+    in property <string> label: "";
+    in property <bool> selected: false;
+    in property <string> icon-name: "";
+    callback clicked();
+
+    height: 32px;
+    width: lbl.preferred-width + (root.icon-name != "" ? 22px : 0px) + 26px;
+    border-radius: Theme.r-pill;
+    background: root.selected ? Theme.primary-soft : (ta.has-hover ? Theme.surface2 : Theme.surface);
+    border-width: root.selected ? 0px : 1px;
+    border-color: Theme.border;
+    animate background { duration: Theme.anim-dur; }
+
+    HorizontalLayout {
+        alignment: center;
+        spacing: 5px;
+        padding-left: 8px;
+        padding-right: 8px;
+        if root.icon-name != "" : AppIcon {
+            name: root.icon-name;
+            icon-size: 14px;
+            tint: root.selected ? Theme.on-primary-soft : Theme.text2;
+            y: (parent.height - self.height) / 2;
+        }
+        lbl := Text {
+            text: root.label;
+            font-size: 12.5px;
+            font-weight: root.selected ? 600 : 400;
+            color: root.selected ? Theme.on-primary-soft : Theme.text2;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component IconButton inherits Rectangle {
+    in property <string> icon-name: "";
+    in property <color> bg: transparent;
+    in property <color> fg: Theme.text2;
+    in property <length> btn-size: 36px;
+    callback clicked();
+
+    width: root.btn-size;
+    height: root.btn-size;
+    border-radius: Theme.r-pill;
+    background: ta.has-hover ? Theme.surface2 : root.bg;
+    animate background { duration: Theme.anim-dur; }
+
+    AppIcon {
+        name: root.icon-name;
+        tint: root.fg;
+        icon-size: root.btn-size * 0.52;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Badge inherits Rectangle {
+    in property <string> text: "";
+    in property <color> bg: Theme.surface2;
+    in property <color> fg: Theme.text2;
+
+    height: 23px;
+    width: lbl.preferred-width + 16px;
+    border-radius: Theme.r-sm;
+    background: root.bg;
+
+    lbl := Text {
+        text: root.text;
+        color: root.fg;
+        font-size: 11px;
+        font-weight: 600;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+    }
+}
+
+export component AvatarBox inherits Rectangle {
+    in property <image> img;
+    in property <string> initials: "GH";
+    in property <color> bg: Theme.primary-soft;
+    in property <length> box-size: 48px;
+    in property <bool> circle: true;
+
+    width: root.box-size;
+    height: root.box-size;
+    border-radius: root.circle ? root.box-size / 2 : Theme.r-md;
+    background: root.bg;
+    clip: true;
+
+    Text {
+        visible: root.img.width <= 0;
+        text: root.initials;
+        color: Theme.on-primary-soft;
+        font-size: root.box-size * 0.34;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        width: 100%;
+        height: 100%;
+    }
+
+    Image {
+        visible: root.img.width > 0;
+        source: root.img;
+        width: 100%;
+        height: 100%;
+        image-fit: cover;
+    }
+}
+
+export component AppInput inherits Rectangle {
+    in property <string> placeholder: "";
+    in-out property <string> text: "";
+    in property <bool> password: false;
+    in property <bool> readonly: false;
+    callback accepted(string);
+    callback edited(string);
+
+    height: 42px;
+    border-radius: Theme.r-md;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 10px;
+        le := LineEdit {
+            text <=> root.text;
+            placeholder-text: root.placeholder;
+            enabled: !root.readonly;
+            input-type: root.password ? InputType.password : InputType.text;
+            font-size: 13.5px;
+            accepted(t) => { root.accepted(t); }
+            edited(t) => { root.edited(t); }
+        }
+    }
+}
+
+export component SearchInput inherits Rectangle {
+    in property <string> placeholder: "";
+    in-out property <string> text: "";
+    in property <string> leading-icon: "search";
+    callback submitted(string);
+    callback changed(string);
+
+    height: 46px;
+    border-radius: Theme.r-pill;
+    background: Theme.surface2;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 12px;
+        spacing: 10px;
+        AppIcon {
+            name: root.leading-icon;
+            icon-size: 19px;
+            tint: Theme.muted;
+            y: (parent.height - self.height) / 2;
+        }
+        le := LineEdit {
+            text <=> root.text;
+            placeholder-text: root.placeholder;
+            font-size: 14px;
+            accepted(t) => { root.submitted(t); }
+            edited(t) => { root.changed(t); }
+        }
+    }
+}
+
+export component AppTextArea inherits Rectangle {
+    in property <string> placeholder: "";
+    in-out property <string> text: "";
+    in property <length> area-height: 120px;
+
+    height: root.area-height;
+    border-radius: Theme.r-md;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+    clip: true;
+
+    TextEdit {
+        width: parent.width - 8px;
+        height: parent.height - 8px;
+        x: 4px;
+        y: 4px;
+        text <=> root.text;
+        placeholder-text: root.placeholder;
+        font-size: 13px;
+        wrap: word-wrap;
+    }
+}
+
+export component ProgressBarCustom inherits Rectangle {
+    in property <float> value: 0.0;
+    in property <color> bar-color: Theme.primary;
+    in property <length> bar-height: 7px;
+
+    height: root.bar-height;
+    border-radius: root.bar-height / 2;
+    background: Theme.surface3;
+    clip: true;
+
+    Rectangle {
+        x: 0;
+        y: 0;
+        height: parent.height;
+        width: parent.width * Math.min(1.0, Math.max(0.0, root.value));
+        background: root.bar-color;
+        border-radius: root.bar-height / 2;
+        animate width { duration: 200ms; }
+    }
+}
+
+export component SectionHeader inherits HorizontalLayout {
+    in property <string> title: "";
+    in property <string> subtitle: "";
+    alignment: space-between;
+
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            text: root.title;
+            font-size: 20px;
+            font-weight: 700;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        if root.subtitle != "" : Text {
+            text: root.subtitle;
+            font-size: 13px;
+            color: Theme.muted;
+            vertical-alignment: center;
+        }
+    }
+}

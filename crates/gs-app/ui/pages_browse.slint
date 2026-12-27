@@ -1,0 +1,418 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Strings } from "theme.slint";
+import { RepoRow } from "models.slint";
+import { AppButton, AppIcon, AppInput, Badge, Chip, IconButton, SearchInput, SectionHeader } from "widgets.slint";
+import { RepoListCard, RepoShelfCard } from "repo_card.slint";
+
+export component HomePage inherits Rectangle {
+    in property <[RepoRow]> trending: [];
+    in property <[RepoRow]> new-releases: [];
+    in property <[RepoRow]> popular: [];
+    in property <[RepoRow]> topic-repos: [];
+    in property <string> topic-title: "";
+    in-out property <string> platform-filter: "all";
+    in-out property <string> hero-query: "";
+    in property <bool> loading: false;
+    in property <string> announcement-title: "";
+    in property <string> announcement-body: "";
+    in property <bool> show-announcement: false;
+    in property <string> rate-limit-text: "";
+    in-out property <string> selected-topic-active: "";
+
+    callback open-repo(string);
+    callback repo-action(string, string);
+    callback search-request(string);
+    callback select-topic(string);
+    callback refresh-home();
+    callback dismiss-announcement();
+
+    ScrollView {
+        width: parent.width;
+        height: parent.height;
+        VerticalLayout {
+            width: parent.width - 8px;
+            padding: 24px;
+            spacing: 22px;
+
+            // Hero banner
+            Rectangle {
+                height: 176px;
+                border-radius: 24px;
+                background: Theme.primary-soft;
+                clip: true;
+
+                Rectangle {
+                    x: parent.width - 220px;
+                    y: -80px;
+                    width: 300px;
+                    height: 300px;
+                    border-radius: 150px;
+                    background: Theme.primary;
+                    opacity: 0.12;
+                }
+
+                VerticalLayout {
+                    padding-top: 26px; padding-bottom: 26px; padding-left: 30px; padding-right: 30px;
+                    spacing: 12px;
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text {
+                            text: root.topic-title != "" ? root.topic-title : Strings.hero_title;
+                            font-size: 23px;
+                            font-weight: 800;
+                            color: Theme.on-primary-soft;
+                            vertical-alignment: center;
+                        }
+                        Badge {
+                            text: Strings.app_tagline;
+                            bg: Theme.primary;
+                            fg: Theme.on-primary;
+                        }
+                    }
+                    Text {
+                        text: Strings.hero_subtitle;
+                        font-size: 13.5px;
+                        color: Theme.on-primary-soft;
+                        opacity: 0.85;
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        SearchInput {
+                            horizontal-stretch: 1;
+                            placeholder: Strings.home_search_hint;
+                            text <=> root.hero-query;
+                            submitted(q) => { root.search-request(q); }
+                        }
+                        AppButton {
+                            label: Strings.search;
+                            icon-name: "search";
+                            clicked => { root.search-request(root.hero-query); }
+                        }
+                    }
+                }
+            }
+
+            // Platform filter chips
+            HorizontalLayout {
+                spacing: 9px;
+                height: 34px;
+                alignment: start;
+                Chip { label: Strings.all; selected: root.platform-filter == "all"; clicked => { root.platform-filter = "all"; root.refresh-home(); } }
+                Chip { label: Strings.windows; selected: root.platform-filter == "windows"; clicked => { root.platform-filter = "windows"; root.refresh-home(); } }
+                Chip { label: Strings.macos; selected: root.platform-filter == "macos"; clicked => { root.platform-filter = "macos"; root.refresh-home(); } }
+                Chip { label: Strings.linux; selected: root.platform-filter == "linux"; clicked => { root.platform-filter = "linux"; root.refresh-home(); } }
+                Chip { label: Strings.android; selected: root.platform-filter == "android"; clicked => { root.platform-filter = "android"; root.refresh-home(); } }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                if root.loading : Text {
+                    text: Strings.loading;
+                    color: Theme.muted;
+                    font-size: 12.5px;
+                    vertical-alignment: center;
+                }
+                if root.rate-limit-text != "" : Text {
+                    text: root.rate-limit-text;
+                    color: Theme.muted;
+                    font-size: 11.5px;
+                    vertical-alignment: center;
+                }
+                AppButton {
+                    label: Strings.refresh;
+                    icon-name: "refresh";
+                    small: true;
+                    variant: 2;
+                    clicked => { root.refresh-home(); }
+                }
+            }
+
+            // Topic chips
+            HorizontalLayout {
+                spacing: 9px;
+                height: 34px;
+                alignment: start;
+                Chip { label: Strings.topic_privacy; icon-name: "shield"; selected: root.selected-topic-active == "privacy"; clicked => { root.select-topic("privacy"); } }
+                Chip { label: Strings.topic_media; icon-name: "play"; selected: root.selected-topic-active == "media"; clicked => { root.select-topic("media"); } }
+                Chip { label: Strings.topic_prod; icon-name: "code"; selected: root.selected-topic-active == "productivity"; clicked => { root.select-topic("productivity"); } }
+                Chip { label: Strings.topic_net; icon-name: "link"; selected: root.selected-topic-active == "networking"; clicked => { root.select-topic("networking"); } }
+                Chip { label: Strings.topic_dev; icon-name: "sliders"; selected: root.selected-topic-active == "dev-tools"; clicked => { root.select-topic("dev-tools"); } }
+            }
+
+            // Announcement card
+            if root.show-announcement : Rectangle {
+                height: 86px;
+                border-radius: Theme.r-md;
+                background: Theme.warning-soft;
+                VerticalLayout {
+                    padding-top: 13px; padding-bottom: 13px; padding-left: 16px; padding-right: 16px;
+                    spacing: 4px;
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text {
+                            text: root.announcement-title;
+                            font-size: 14px;
+                            font-weight: 700;
+                            color: Theme.warning;
+                            overflow: elide;
+                        }
+                        IconButton {
+                            icon-name: "close";
+                            btn-size: 26px;
+                            fg: Theme.warning;
+                            clicked => { root.dismiss-announcement(); }
+                        }
+                    }
+                    Text {
+                        text: root.announcement-body;
+                        font-size: 12px;
+                        color: Theme.text2;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            // Topic shelf (if loaded)
+            if root.topic-repos.length > 0 : VerticalLayout {
+                spacing: 12px;
+                SectionHeader { title: Strings.shelf_topic; subtitle: root.topic-title; }
+                ScrollView {
+                    height: 228px;
+                    horizontal-scrollbar-policy: as-needed;
+                    VerticalLayout {
+                        Rectangle {
+                            height: 224px;
+                            HorizontalLayout {
+                                spacing: 14px;
+                                alignment: start;
+                                for r in root.topic-repos : RepoShelfCard {
+                                    item: r;
+                                    repo-action(act, k) => { root.repo-action(act, k); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Trending shelf
+            SectionHeader { title: Strings.shelf_trending; subtitle: "Trending"; }
+            ScrollView {
+                height: 228px;
+                VerticalLayout {
+                    Rectangle {
+                        height: 224px;
+                        HorizontalLayout {
+                            spacing: 14px;
+                            alignment: start;
+                            for r in root.trending : RepoShelfCard {
+                                item: r;
+                                repo-action(act, k) => { root.repo-action(act, k); }
+                            }
+                            if root.trending.length == 0 : Rectangle {
+                                width: 320px; height: 60px;
+                                Text { text: root.loading ? Strings.loading : Strings.empty; color: Theme.muted; font-size: 13px; }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // New releases shelf
+            SectionHeader { title: Strings.shelf_new; subtitle: "New Releases"; }
+            ScrollView {
+                height: 228px;
+                VerticalLayout {
+                    Rectangle {
+                        height: 224px;
+                        HorizontalLayout {
+                            spacing: 14px;
+                            alignment: start;
+                            for r in root.new-releases : RepoShelfCard {
+                                item: r;
+                                repo-action(act, k) => { root.repo-action(act, k); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Popular shelf
+            SectionHeader { title: Strings.shelf_popular; subtitle: "Most Popular"; }
+            ScrollView {
+                height: 228px;
+                VerticalLayout {
+                    Rectangle {
+                        height: 224px;
+                        HorizontalLayout {
+                            spacing: 14px;
+                            alignment: start;
+                            for r in root.popular : RepoShelfCard {
+                                item: r;
+                                repo-action(act, k) => { root.repo-action(act, k); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { height: 20px; }
+        }
+    }
+}
+
+export component SearchPage inherits Rectangle {
+    in-out property <string> query: "";
+    in-out property <int> sort-idx: 0;
+    in-out property <string> platform-filter: "all";
+    in-out property <int> source-idx: 0;
+    in-out property <string> custom-host: "";
+    in property <[string]> history: [];
+    in property <[string]> hot-tags: [];
+    in property <[RepoRow]> results: [];
+    in property <bool> loading: false;
+    in property <bool> has-more: false;
+    in property <string> status-text: "";
+
+    callback do-search(string);
+    callback do-more();
+    callback clear-history();
+    callback repo-action(string, string);
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 14px;
+
+        SearchInput {
+            placeholder: Strings.search_hint;
+            text <=> root.query;
+            submitted(q) => { root.do-search(q); }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            height: 32px;
+            Chip { label: Strings.forge_github; selected: root.source-idx == 0; clicked => { root.source-idx = 0; } }
+            Chip { label: Strings.forge_codeberg; selected: root.source-idx == 1; clicked => { root.source-idx = 1; } }
+            Chip { label: Strings.forge_custom; selected: root.source-idx == 2; clicked => { root.source-idx = 2; } }
+            if root.source-idx == 2 : Rectangle {
+                width: 210px;
+                height: 32px;
+                AppInput {
+                    width: 100%;
+                    height: 32px;
+                    placeholder: Strings.forge_host_hint;
+                    text <=> root.custom-host;
+                    accepted(t) => { root.do-search(t); }
+                }
+            }
+
+            Rectangle { width: 10px; }
+            Chip { label: Strings.sort_best; selected: root.sort-idx == 0; clicked => { root.sort-idx = 0; } }
+            Chip { label: Strings.sort_stars; selected: root.sort-idx == 1; clicked => { root.sort-idx = 1; } }
+            Chip { label: Strings.sort_updated; selected: root.sort-idx == 2; clicked => { root.sort-idx = 2; } }
+
+            Rectangle { horizontal-stretch: 1; }
+            AppButton {
+                label: Strings.search;
+                icon-name: "search";
+                compact: true;
+                clicked => { root.do-search(root.query); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            height: 32px;
+            alignment: start;
+            Chip { label: Strings.all; selected: root.platform-filter == "all"; clicked => { root.platform-filter = "all"; } }
+            Chip { label: Strings.windows; selected: root.platform-filter == "windows"; clicked => { root.platform-filter = "windows"; } }
+            Chip { label: Strings.macos; selected: root.platform-filter == "macos"; clicked => { root.platform-filter = "macos"; } }
+            Chip { label: Strings.linux; selected: root.platform-filter == "linux"; clicked => { root.platform-filter = "linux"; } }
+            Chip { label: Strings.android; selected: root.platform-filter == "android"; clicked => { root.platform-filter = "android"; } }
+            Rectangle { horizontal-stretch: 1; }
+            if root.status-text != "" : Text {
+                text: root.status-text;
+                color: Theme.muted;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+        }
+
+        if root.results.length == 0 && root.query == "" : ScrollView {
+            VerticalLayout {
+                padding-top: 12px;
+                spacing: 14px;
+                if root.history.length > 0 : VerticalLayout {
+                    spacing: 10px;
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text { text: Strings.search_history; font-size: 15px; font-weight: 700; color: Theme.text; }
+                        AppButton { label: Strings.clear; small: true; variant: 4; clicked => { root.clear-history(); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        for h in root.history : Chip {
+                            label: h;
+                            selected: false;
+                            clicked => { root.query = h; root.do-search(h); }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: 10px;
+                    Text { text: Strings.hot_searches; font-size: 15px; font-weight: 700; color: Theme.text; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        for t in root.hot-tags : Chip {
+                            label: t;
+                            icon-name: "search";
+                            clicked => { root.query = t; root.do-search(t); }
+                        }
+                    }
+                }
+            }
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: parent.width - 8px;
+                spacing: 10px;
+                for r in root.results : RepoListCard {
+                    item: r;
+                    repo-action(act, k) => { root.repo-action(act, k); }
+                }
+
+                if root.results.length == 0 && root.query != "" && !root.loading : VerticalLayout {
+                    padding: 40px;
+                    spacing: 8px;
+                    Text { text: Strings.empty; font-size: 17px; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
+                    Text { text: Strings.empty_hint; font-size: 13px; color: Theme.muted; horizontal-alignment: center; }
+                }
+
+                if root.loading : Text {
+                    text: Strings.loading;
+                    color: Theme.muted;
+                    horizontal-alignment: center;
+                    font-size: 13px;
+                }
+
+                if root.has-more && !root.loading : HorizontalLayout {
+                    alignment: center;
+                    padding: 10px;
+                    AppButton {
+                        label: Strings.load_more;
+                        variant: 1;
+                        icon-name: "chevron-right";
+                        clicked => { root.do-more(); }
+                    }
+                }
+                Rectangle { height: 16px; }
+            }
+        }
+    }
+}

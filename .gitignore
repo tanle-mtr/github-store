@@ -1,0 +1,19 @@
+/target
+**/*.rs.bk
+Cargo.lock.bak
+*.tmp
+*.part
+.DS_Store
+.vs/
+.idea/
+dist/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+
+# Signing keys must never be committed
+*.keystore
+*.jks
+keystore.properties
+*.log

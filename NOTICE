@@ -1,0 +1,18 @@
+GitHub Store (Rust Edition)
+Copyright 2026 tanle-mtr
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Third-party acknowledgements:
+- Inspired by and compatible with GitHub Store / Komi Store
+  (https://github.com/komi-store/komi-store), Copyright RainXchzed and Komi Store contributors,
+  licensed under the Apache License, Version 2.0.
+  Repository ID encoding, asset platform/architecture matching, version math,
+  asset variant fingerprinting, release line grouping, and mirror URL conventions
+  were ported to Rust from its cross-platform domain logic.
+- Translation fallback uses MyMemory (https://mymemory.translated.net/) free public API
+  and Microsoft Bing Translator public web endpoint (https://www.bing.com/translator).

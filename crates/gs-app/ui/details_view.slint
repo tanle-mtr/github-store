@@ -1,0 +1,537 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Strings } from "theme.slint";
+import { RepoRow, AssetRow, ReleaseRow, MdBlockData, ReviewRow } from "models.slint";
+import { AppButton, AppInput, AvatarBox, Badge, Chip, ProgressBarCustom } from "widgets.slint";
+
+component AssetItemRow inherits Rectangle {
+    in property <AssetRow> asset;
+    callback asset-action(string, string);
+
+    height: 62px;
+    border-radius: Theme.r-sm;
+    background: asset.is_recommended ? Theme.primary-soft : Theme.surface;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 10px;
+        alignment: space-between;
+
+        VerticalLayout {
+            spacing: 3px;
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Text {
+                    text: asset.name;
+                    font-size: 12.5px;
+                    font-weight: 600;
+                    color: asset.is_recommended ? Theme.on-primary-soft : Theme.text;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+                if asset.is_recommended : Badge { text: "★ 推荐"; bg: Theme.primary; fg: Theme.on-primary; }
+                if asset.status_kind > 0 : Badge {
+                    text: asset.status_label;
+                    bg: asset.status_kind == 1 ? Theme.success-soft : Theme.warning-soft;
+                    fg: asset.status_kind == 1 ? Theme.success : Theme.warning;
+                }
+            }
+            Text {
+                text: asset.platform_label + (asset.arch_label != "" ? " · " + asset.arch_label : "") + " · " + asset.size_text + " · ↓ " + asset.downloads_text + (asset.sha256_available ? "  ·  SHA-256 √" : "");
+                font-size: 11px;
+                color: asset.is_recommended ? Theme.on-primary-soft : Theme.muted;
+            }
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 5px;
+            AppButton {
+                label: Strings.download_only == "仅下载" ? "下载" : "Get";
+                icon-name: "download";
+                small: true;
+                variant: 1;
+                clicked => { root.asset-action("asset-download", asset.asset_id); }
+            }
+            if asset.installable_here : AppButton {
+                label: Strings.install == "安装" ? "装" : "Install";
+                icon-name: "play";
+                small: true;
+                variant: 0;
+                clicked => { root.asset-action("asset-download-install", asset.asset_id); }
+            }
+        }
+    }
+}
+
+component MdBlockView inherits Rectangle {
+    in property <MdBlockData> block;
+
+    background: block.kind == 4 ? Theme.code-bg : (block.kind == 5 ? Theme.surface2 : transparent);
+    border-radius: Theme.r-sm;
+
+    height: block.kind == 0 ? 42px :
+            block.kind == 1 ? 36px :
+            block.kind == 2 ? 32px :
+            block.kind == 7 ? 18px :
+            block.kind == 8 ? (block.has_img ? block.img_h * 1px : 44px) :
+            (txt.preferred-height + ((block.kind == 4 || block.kind == 5) ? 20px : 8px));
+
+    Rectangle {
+        visible: block.kind == 5;
+        x: 0; y: 4px; width: 3px; height: parent.height - 8px;
+        background: Theme.primary;
+        border-radius: 2px;
+    }
+
+    txt := Text {
+        visible: block.kind != 8;
+        x: (block.kind == 4 || block.kind == 5) ? 14px : (block.kind == 6 ? 6px : 0px);
+        y: (block.kind == 4 || block.kind == 5) ? 10px : 4px;
+        width: parent.width - self.x - ((block.kind == 4 || block.kind == 5) ? 14px : 0px);
+        text: block.text;
+        font-size: block.kind == 0 ? 22px : (block.kind == 1 ? 18px : (block.kind == 2 ? 15.5px : (block.kind == 4 ? 12px : 13.5px)));
+        font-weight: (block.kind == 0 || block.kind == 1 || block.kind == 2) ? 700 : 400;
+        font-family: block.kind == 4 ? "monospace" : "";
+        color: block.kind == 4 ? Theme.code-fg : (block.kind == 0 || block.kind == 1 || block.kind == 2 ? Theme.text : Theme.text2);
+        wrap: (block.kind == 0 || block.kind == 1 || block.kind == 2) ? no-wrap : word-wrap;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+
+    if block.kind == 7 : Rectangle {
+        height: 1px;
+        y: (parent.height - 1px) / 2;
+        background: Theme.border;
+    }
+
+    if block.kind == 8 : Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: block.has_img ? Theme.surface : transparent;
+        border-radius: Theme.r-sm;
+        Image {
+            visible: block.has_img;
+            source: block.img;
+            width: 100%;
+            height: 100%;
+            image-fit: contain;
+        }
+        if !block.has_img : Text {
+            text: "Loading image…";
+            font-size: 12px;
+            color: Theme.muted;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+export component DetailsView inherits Rectangle {
+    in property <RepoRow> repo;
+    in property <string> status-banner: "";
+    in property <bool> loading-releases: false;
+    in property <bool> loading-readme: false;
+
+    in property <string> rec-asset-name: "";
+    in property <string> rec-asset-meta: "";
+    in property <bool> has-rec: false;
+
+    in-out property <string> platform-filter: "windows";
+    in-out property <string> asset-filter-regex: "";
+    in-out property <int> tab: 0;
+    in-out property <bool> show-changelog: false;
+
+    in property <[MdBlockData]> readme-blocks: [];
+    in property <[MdBlockData]> changelog-blocks: [];
+    in property <string> translate-status: "";
+    in property <bool> translate-busy: false;
+    in property <bool> has-translation: false;
+    in property <bool> show-translated: true;
+    in property <[ReleaseRow]> releases: [];
+    in property <[string]> release-lines: [];
+    in-out property <string> selected-line: "";
+    in-out property <bool> stable-only: false;
+
+    in property <bool> has-installed: false;
+    in property <string> installed-app-id: "";
+    in property <string> installed-version: "";
+    in property <bool> has-update: false;
+    in property <string> license-text: "";
+
+    in property <bool> reviews-unavailable: false;
+    in property <string> rating-summary-text: "-";
+    in property <int> rating-count: 0;
+    in property <string> rating-stars-text: "";
+    in property <float> hist-5: 0;
+    in property <float> hist-4: 0;
+    in property <float> hist-3: 0;
+    in property <float> hist-2: 0;
+    in property <float> hist-1: 0;
+    in property <[ReviewRow]> reviews: [];
+    in property <string> review-status: "";
+    in property <bool> reviews-has-more: false;
+    in property <bool> reviews-loading: false;
+
+    callback back();
+    callback repo-action(string, string);
+    callback details-action(string, string);
+    callback review-action(string, string);
+    callback open-author();
+
+    VerticalLayout {
+        Rectangle {
+            height: 58px;
+            background: Theme.surface;
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 12px;
+                alignment: space-between;
+                HorizontalLayout {
+                    spacing: 10px;
+                    AppButton { label: Strings.back; icon-name: "arrow-left"; small: true; variant: 1; clicked => { root.back(); } }
+                    Text { text: root.repo.full_name; font-size: 16px; font-weight: 700; color: Theme.text; vertical-alignment: center; overflow: elide; }
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 7px;
+                    AppButton { label: root.repo.is_fav ? Strings.unfavourite : Strings.favourite; icon-name: root.repo.is_fav ? "heart-fill" : "heart"; small: true; variant: root.repo.is_fav ? 1 : 2; clicked => { root.repo-action("fav", root.repo.key); } }
+                    AppButton { label: Strings.copy_link; icon-name: "copy"; small: true; variant: 2; clicked => { root.repo-action("copy-link", root.repo.key); } }
+                    AppButton { label: Strings.visit_repo; icon-name: "external"; small: true; variant: 1; clicked => { root.repo-action("visit", root.repo.key); } }
+                }
+            }
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: parent.width - 8px;
+                padding-top: 22px; padding-bottom: 22px; padding-left: 24px; padding-right: 24px;
+                spacing: 16px;
+
+                Rectangle {
+                    border-radius: Theme.r-lg;
+                    background: Theme.card;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    HorizontalLayout {
+                        padding: 20px;
+                        spacing: 18px;
+                        AvatarBox { img: root.repo.avatar; initials: root.repo.initials; bg: root.repo.avatar_bg; box-size: 82px; circle: false; }
+                        VerticalLayout {
+                            spacing: 7px;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: start;
+                                Text { text: root.repo.name; font-size: 23px; font-weight: 800; color: Theme.text; vertical-alignment: center; }
+                                Badge { text: root.repo.forge_label; bg: Theme.primary-soft; fg: Theme.on-primary-soft; }
+                                Text { text: root.repo.html_url; font-size: 11.5px; color: Theme.muted; vertical-alignment: center; overflow: elide; }
+                            }
+                            Text {
+                                text: "@" + root.repo.owner;
+                                font-size: 13px;
+                                font-weight: 700;
+                                color: Theme.primary;
+                                TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { root.open-author(); } }
+                            }
+                            Text { text: root.repo.description; font-size: 13px; color: Theme.text2; wrap: word-wrap; }
+                            HorizontalLayout {
+                                spacing: 16px;
+                                alignment: start;
+                                Text { text: "★ " + root.repo.stars_text; font-size: 12px; color: Theme.star; }
+                                Text { text: "Fork " + root.repo.forks_text; font-size: 12px; color: Theme.text2; }
+                                Text { text: "↓ " + root.repo.downloads_text; font-size: 12px; color: Theme.text2; }
+                                if root.repo.license != "" : Text { text: root.repo.license; font-size: 12px; color: Theme.text2; }
+                                if root.repo.language != "" : Text { text: root.repo.language; font-size: 12px; color: Theme.primary; }
+                                if root.repo.has_rating : Text { text: root.repo.rating_text; font-size: 12px; color: Theme.star; }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    border-radius: Theme.r-lg;
+                    background: Theme.primary-soft;
+                    border-width: 1px;
+                    border-color: Theme.primary;
+                    VerticalLayout {
+                        padding-top: 18px; padding-bottom: 18px; padding-left: 20px; padding-right: 20px;
+                        spacing: 12px;
+
+                        HorizontalLayout {
+                            alignment: space-between;
+                            spacing: 14px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 4px;
+                                Text { text: Strings.recommended_for_you; font-size: 12.5px; font-weight: 700; color: Theme.on-primary-soft; }
+                                Text { text: root.has-rec ? root.rec-asset-name : "未找到当前平台的直接匹配资产，请切换平台或手动挑选"; font-size: 15px; font-weight: 700; color: Theme.on-primary-soft; wrap: word-wrap; }
+                                if root.rec-asset-meta != "" : Text { text: root.rec-asset-meta; font-size: 12px; color: Theme.on-primary-soft; }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 6px;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    AppButton { label: Strings.download_only; icon-name: "download"; small: true; variant: 1; enabled: root.has-rec; clicked => { root.details-action("download-only", ""); } }
+                                    AppButton { label: Strings.download_install; icon-name: "download"; small: true; variant: 0; enabled: root.has-rec; clicked => { root.details-action("download-install", ""); } }
+                                }
+                                if root.has-installed : HorizontalLayout {
+                                    spacing: 6px;
+                                    AppButton { label: Strings.launch; icon-name: "play"; small: true; variant: 1; clicked => { root.details-action("launch", root.installed-app-id); } }
+                                    AppButton { label: Strings.update; icon-name: "refresh"; small: true; variant: 0; enabled: root.has-update; clicked => { root.details-action("update", root.installed-app-id); } }
+                                    AppButton { label: Strings.uninstall; icon-name: "trash"; small: true; variant: 3; clicked => { root.details-action("uninstall", root.installed-app-id); } }
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            height: 34px;
+                            alignment: start;
+                            Text { text: Strings.platform_filter + ":"; font-size: 12.5px; color: Theme.on-primary-soft; vertical-alignment: center; }
+                            for p in ["windows", "macos", "linux", "android", "all"] : Chip {
+                                label: p == "windows" ? "Windows" : (p == "macos" ? "macOS" : (p == "linux" ? "Linux" : (p == "android" ? "Android" : Strings.all)));
+                                selected: root.platform-filter == p;
+                                clicked => { root.details-action("set-platform", p); }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            AppButton { label: Strings.choose_asset; small: true; variant: 2; clicked => { root.details-action("choose-asset", ""); } }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Rectangle { horizontal-stretch: 1; AppInput { placeholder: Strings.asset_filter_hint; text <=> root.asset-filter-regex; accepted(t) => { root.details-action("apply-filter", t); } } }
+                            AppButton { label: Strings.apply; small: true; variant: 1; clicked => { root.details-action("apply-filter", root.asset-filter-regex); } }
+                        }
+
+                        if root.status-banner != "" : Text { text: root.status-banner; font-size: 12.5px; color: Theme.warning; wrap: word-wrap; }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    height: 36px;
+                    alignment: start;
+                    Chip { label: Strings.tab_readme; selected: root.tab == 0; clicked => { root.tab = 0; } }
+                    Chip { label: Strings.tab_releases + " (\{root.releases.length})"; selected: root.tab == 1; clicked => { root.tab = 1; } }
+                    Chip { label: Strings.tab_reviews; selected: root.tab == 2; clicked => { root.tab = 2; root.review-action("open-tab", ""); } }
+                }
+
+                if root.tab == 0 : VerticalLayout {
+                    spacing: 12px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        height: 32px;
+                        alignment: space-between;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Chip { label: Strings.readme_view; selected: !root.show-changelog; clicked => { root.show-changelog = false; } }
+                            Chip { label: Strings.changelog_view; selected: root.show-changelog; clicked => { root.show-changelog = true; } }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: center;
+                            if root.has-translation : Chip {
+                                label: root.show-translated ? Strings.view_original : Strings.view_translated;
+                                selected: root.show-translated;
+                                clicked => { root.details-action("toggle-translate-view", ""); }
+                            }
+                            AppButton { label: Strings.retranslate; icon-name: "refresh"; small: true; variant: 2; clicked => { root.details-action("retranslate", ""); } }
+                            AppButton { label: Strings.view_license; small: true; variant: 2; clicked => { root.details-action("view-license", ""); } }
+                        }
+                    }
+                    if root.translate-status != "" : Text {
+                        text: root.translate-status;
+                        font-size: 12px;
+                        color: root.translate-busy ? Theme.primary : Theme.muted;
+                        wrap: word-wrap;
+                    }
+                    if root.license-text != "" : Rectangle {
+                        border-radius: Theme.r-md;
+                        background: Theme.surface;
+                        VerticalLayout { padding: 14px; Text { text: root.license-text; font-size: 11.5px; color: Theme.text2; wrap: word-wrap; font-family: "monospace"; } }
+                    }
+                    if root.loading-readme && !root.show-changelog : Text { text: Strings.loading; color: Theme.muted; font-size: 13px; }
+
+                    if root.show-changelog : VerticalLayout {
+                        spacing: 6px;
+                        for b in root.changelog-blocks : MdBlockView { block: b; }
+                        if root.changelog-blocks.length == 0 : Text { text: Strings.empty; color: Theme.muted; font-size: 13px; }
+                    }
+                    if !root.show-changelog : VerticalLayout {
+                        spacing: 6px;
+                        for b in root.readme-blocks : MdBlockView { block: b; }
+                    }
+                }
+
+                if root.tab == 1 : VerticalLayout {
+                    spacing: 12px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        height: 32px;
+                        Chip { label: Strings.stable_only; selected: root.stable-only; clicked => { root.details-action("toggle-stable", ""); } }
+                        for ln in root.release-lines : Chip {
+                            label: ln == "" ? Strings.all : ln;
+                            selected: root.selected-line == ln;
+                            clicked => { root.details-action("set-line", ln); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        AppButton { label: Strings.refresh; icon-name: "refresh"; small: true; variant: 2; clicked => { root.details-action("refresh-releases", ""); } }
+                    }
+
+                    if root.loading-releases : Text { text: Strings.loading; color: Theme.muted; }
+
+                    for r in root.releases : Rectangle {
+                        border-radius: Theme.r-lg;
+                        background: Theme.card;
+                        border-width: 1px;
+                        border-color: Theme.border;
+
+                        VerticalLayout {
+                            padding-top: 14px; padding-bottom: 14px; padding-left: 16px; padding-right: 16px;
+                            spacing: 10px;
+                            HorizontalLayout {
+                                alignment: space-between;
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: start;
+                                    TouchArea {
+                                        height: 30px;
+                                        width: rel-tag.preferred-width + 8px;
+                                        mouse-cursor: MouseCursor.pointer;
+                                        clicked => { root.details-action("toggle-release", r.id); }
+                                        rel-tag := Text { text: (r.is_expanded ? "−  " : "+  ") + r.tag; font-size: 15px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                                    }
+                                    if r.is_prerelease : Badge { text: Strings.prerelease; bg: Theme.warning-soft; fg: Theme.warning; }
+                                    Text { text: r.published_text; font-size: 11.5px; color: Theme.muted; vertical-alignment: center; }
+                                }
+                                Text { text: "↓ " + r.downloads_text + "  (" + r.assets_count_text + ")"; font-size: 11.5px; color: Theme.muted; vertical-alignment: center; }
+                            }
+
+                            if r.is_expanded : VerticalLayout {
+                                spacing: 6px;
+                                if r.assets.length == 0 : Text { text: "No release assets for this tag (source-only tag)"; font-size: 12px; color: Theme.muted; }
+                                for a in r.assets : AssetItemRow {
+                                    asset: a;
+                                    asset-action(act, aid) => { root.details-action(act, aid); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if root.tab == 2 : VerticalLayout {
+                    spacing: 14px;
+
+                    if root.reviews-unavailable : Rectangle {
+                        height: 80px;
+                        border-radius: Theme.r-md;
+                        background: Theme.surface;
+                        Text { text: Strings.reviews_unavailable; color: Theme.muted; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+
+                    if !root.reviews-unavailable : Rectangle {
+                        border-radius: Theme.r-lg;
+                        background: Theme.card;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        VerticalLayout {
+                            padding: 20px;
+                            spacing: 14px;
+                            HorizontalLayout {
+                                spacing: 24px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    width: 130px;
+                                    Text { text: root.rating-summary-text; font-size: 38px; font-weight: 800; color: Theme.text; horizontal-alignment: center; }
+                                    Text { text: root.rating-stars-text; font-size: 16px; color: Theme.star; horizontal-alignment: center; }
+                                    Text { text: Strings.ratings_count_prefix + " \{root.rating-count} " + Strings.ratings_unit; font-size: 11.5px; color: Theme.muted; horizontal-alignment: center; }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    for row in [0, 1, 2, 3, 4] : HorizontalLayout {
+                                        height: 16px;
+                                        spacing: 8px;
+                                        Text { text: (5 - row) + " ★"; font-size: 11px; color: Theme.muted; width: 32px; }
+                                        ProgressBarCustom {
+                                            value: row == 0 ? root.hist-5 : (row == 1 ? root.hist-4 : (row == 2 ? root.hist-3 : (row == 3 ? root.hist-2 : root.hist-1)));
+                                            bar-color: Theme.star;
+                                            bar-height: 8px;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 8px;
+                                    AppButton { label: Strings.write_review; icon-name: "star"; small: true; variant: 0; clicked => { root.review-action("write", ""); } }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 8px;
+                                height: 30px;
+                                alignment: start;
+                                Chip { label: "Top"; clicked => { root.review-action("sort", "top"); } }
+                                Chip { label: "New"; clicked => { root.review-action("sort", "newest"); } }
+                                Chip { label: "5★"; clicked => { root.review-action("sort", "5"); } }
+                                Chip { label: "4★"; clicked => { root.review-action("sort", "4"); } }
+                                Chip { label: "3★"; clicked => { root.review-action("sort", "3"); } }
+                            }
+
+                            if root.review-status != "" : Text { text: root.review-status; font-size: 12px; color: Theme.muted; }
+
+                            for rv in root.reviews : Rectangle {
+                                border-radius: Theme.r-md;
+                                background: Theme.surface;
+                                VerticalLayout {
+                                    padding: 14px;
+                                    spacing: 8px;
+                                    HorizontalLayout {
+                                        alignment: space-between;
+                                        HorizontalLayout {
+                                            spacing: 10px;
+                                            alignment: start;
+                                            AvatarBox { img: rv.avatar; initials: rv.author_login; box-size: 32px; }
+                                            VerticalLayout {
+                                                spacing: 2px;
+                                                Text { text: "@" + rv.author_login + (rv.is_mine ? "  (我)" : ""); font-size: 13px; font-weight: 700; color: Theme.text; }
+                                                Text { text: rv.date_text + (rv.version != "" ? "  ·  " + rv.version : "") + (rv.platform != "" ? "  ·  " + rv.platform : ""); font-size: 11px; color: Theme.muted; }
+                                            }
+                                            Text { text: rv.stars_text; font-size: 13px; color: Theme.star; vertical-alignment: center; }
+                                        }
+                                        HorizontalLayout {
+                                            alignment: center;
+                                            spacing: 6px;
+                                            AppButton { label: "▲ " + rv.score_text; small: true; variant: rv.my_vote == 1 ? 0 : 1; clicked => { root.review-action("upvote", rv.id); } }
+                                            AppButton { label: "▼"; small: true; variant: rv.my_vote == -1 ? 0 : 2; clicked => { root.review-action("downvote", rv.id); } }
+                                            if rv.is_mine : AppButton { label: Strings.delete; small: true; variant: 3; clicked => { root.review-action("delete", rv.id); } }
+                                        }
+                                    }
+                                    if rv.text != "" : Text { text: rv.text; font-size: 13px; color: Theme.text2; wrap: word-wrap; }
+                                    if rv.reply_text != "" : Rectangle {
+                                        border-radius: Theme.r-sm;
+                                        background: Theme.primary-soft;
+                                        HorizontalLayout { padding: 10px; Text { text: Strings.dev_reply + ": " + rv.reply_text; font-size: 12px; color: Theme.on-primary-soft; wrap: word-wrap; } }
+                                    }
+                                }
+                            }
+
+                            if root.reviews-has-more : HorizontalLayout {
+                                alignment: center;
+                                AppButton { label: Strings.load_more; small: true; variant: 1; clicked => { root.review-action("load-more", ""); } }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle { height: 30px; }
+            }
+        }
+    }
+}

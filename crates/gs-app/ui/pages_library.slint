@@ -1,0 +1,398 @@
+import { ScrollView, LineEdit } from "std-widgets.slint";
+import { Theme, Strings } from "theme.slint";
+import { InstalledRow, RepoRow, CollectionRow, SystemPkgRow } from "models.slint";
+import { AppButton, AppIcon, AppInput, AvatarBox, Badge, Chip } from "widgets.slint";
+import { RepoListCard } from "repo_card.slint";
+
+export component RepoList inherits Rectangle {
+    in property <[RepoRow]> items: [];
+    callback repo-action(string, string);
+
+    ScrollView {
+        width: parent.width;
+        height: parent.height;
+        VerticalLayout {
+            width: parent.width - 8px;
+            spacing: 10px;
+            for r in root.items : RepoListCard {
+                item: r;
+                repo-action(a, k) => { root.repo-action(a, k); }
+            }
+            if root.items.length == 0 : VerticalLayout {
+                padding: 50px;
+                spacing: 8px;
+                Text { text: Strings.empty; font-size: 17px; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
+                Text { text: Strings.empty_hint; font-size: 13px; color: Theme.muted; horizontal-alignment: center; }
+            }
+            Rectangle { height: 16px; }
+        }
+    }
+}
+
+
+
+export component InstalledCard inherits Rectangle {
+    in property <InstalledRow> item;
+    callback app-action(string, string); // action, id
+
+    height: 104px;
+    border-radius: Theme.r-lg;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: item.has_update ? Theme.warning : Theme.border;
+
+    HorizontalLayout {
+        padding-top: 15px; padding-bottom: 15px; padding-left: 18px; padding-right: 18px;
+        spacing: 15px;
+        alignment: space-between;
+
+        HorizontalLayout {
+            spacing: 14px;
+            AvatarBox {
+                img: item.avatar;
+                initials: item.initials;
+                box-size: 50px;
+                circle: false;
+                y: (parent.height - self.height) / 2;
+            }
+            VerticalLayout {
+                spacing: 5px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Text {
+                        text: item.app_name;
+                        font-size: 15.5px;
+                        font-weight: 700;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
+                    Badge { text: item.install_kind_text; bg: Theme.surface2; fg: Theme.text2; }
+                    if item.has_update : Badge {
+                        text: Strings.update_available + ": " + item.latest_version;
+                        bg: Theme.warning-soft;
+                        fg: Theme.warning;
+                    }
+                    if item.pending : Badge {
+                        text: Strings.pending_install;
+                        bg: Theme.primary-soft;
+                        fg: Theme.on-primary-soft;
+                    }
+                }
+                Text {
+                    text: item.repo_full_name + "   ·   " + item.version + (item.latest_version != "" && item.has_update ? "  →  " + item.latest_version : "");
+                    font-size: 12.5px;
+                    color: Theme.text2;
+                }
+                Text {
+                    text: item.install_path;
+                    font-size: 11px;
+                    color: Theme.muted;
+                    overflow: elide;
+                    height: 16px;
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 7px;
+            if item.has_update : AppButton {
+                label: Strings.update;
+                icon-name: "refresh";
+                small: true;
+                variant: 0;
+                clicked => { root.app-action("update", item.id); }
+            }
+            AppButton {
+                label: Strings.launch;
+                icon-name: "play";
+                small: true;
+                variant: 1;
+                clicked => { root.app-action("launch", item.id); }
+            }
+            AppButton {
+                label: Strings.details;
+                small: true;
+                variant: 1;
+                clicked => { root.app-action("details", item.id); }
+            }
+            AppButton {
+                label: Strings.uninstall;
+                small: true;
+                variant: 3;
+                clicked => { root.app-action("uninstall", item.id); }
+            }
+        }
+    }
+}
+
+export component LibraryPage inherits Rectangle {
+    in-out property <int> tab: 0;
+    in property <[InstalledRow]> installed: [];
+    in property <[InstalledRow]> updates: [];
+    in property <[SystemPkgRow]> system-packages: [];
+    in-out property <string> sys-search: "";
+    in property <bool> busy: false;
+    in property <string> status-text: "";
+
+    callback app-action(string, string);
+    callback check-all-updates();
+    callback update-all();
+    callback scan-system();
+    callback match-system();
+    callback import-system(int);
+    callback sys-search-filter(string);
+    callback open-apps-dir();
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 14px;
+
+        HorizontalLayout {
+            spacing: 8px;
+            height: 34px;
+            alignment: start;
+            Chip { label: Strings.tab_installed + " (" + root.installed.length + ")"; selected: root.tab == 0; clicked => { root.tab = 0; } }
+            Chip { label: Strings.tab_updates + " (" + root.updates.length + ")"; selected: root.tab == 1; clicked => { root.tab = 1; } }
+            Chip { label: Strings.tab_external; selected: root.tab == 2; clicked => { root.tab = 2; } }
+            Rectangle { horizontal-stretch: 1; }
+            if root.status-text != "" : Text {
+                text: root.status-text;
+                font-size: 12px;
+                color: Theme.muted;
+                vertical-alignment: center;
+            }
+            AppButton { label: Strings.open_apps_dir; icon-name: "folder"; small: true; variant: 2; clicked => { root.open-apps-dir(); } }
+            AppButton { label: Strings.check_all_updates; icon-name: "refresh"; small: true; variant: 1; enabled: !root.busy; clicked => { root.check-all-updates(); } }
+            if root.updates.length > 0 : AppButton {
+                label: Strings.update_all;
+                icon-name: "download";
+                small: true;
+                variant: 0;
+                enabled: !root.busy;
+                clicked => { root.update-all(); }
+            }
+        }
+
+        if root.tab == 0 || root.tab == 1 : ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: parent.width - 8px;
+                spacing: 10px;
+                for a in (root.tab == 0 ? root.installed : root.updates) : InstalledCard {
+                    item: a;
+                    app-action(act, id) => { root.app-action(act, id); }
+                }
+                if (root.tab == 0 && root.installed.length == 0) || (root.tab == 1 && root.updates.length == 0) : VerticalLayout {
+                    padding: 50px;
+                    spacing: 8px;
+                    Text { text: Strings.empty; font-size: 17px; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
+                    Text { text: Strings.empty_hint; font-size: 13px; color: Theme.muted; horizontal-alignment: center; }
+                }
+                Rectangle { height: 16px; }
+            }
+        }
+
+        if root.tab == 2 : VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 10px;
+                AppButton { label: Strings.scan_system; icon-name: "refresh"; variant: 1; compact: true; enabled: !root.busy; clicked => { root.scan-system(); } }
+                AppButton { label: Strings.match_github; icon-name: "link"; variant: 0; compact: true; enabled: !root.busy && root.system-packages.length > 0; clicked => { root.match-system(); } }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 36px;
+                    AppInput { width: 100%; height: 36px; placeholder: Strings.search; text <=> root.sys-search; accepted(t) => { root.sys-search-filter(t); } edited(t) => { root.sys-search-filter(t); } }
+                }
+            }
+
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    width: parent.width - 8px;
+                    spacing: 8px;
+                    for pkg[i] in root.system-packages : Rectangle {
+                        height: 68px;
+                        border-radius: Theme.r-md;
+                        background: Theme.card;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        HorizontalLayout {
+                            padding-top: 10px; padding-bottom: 10px; padding-left: 14px; padding-right: 14px;
+                            spacing: 10px;
+                            alignment: space-between;
+                            VerticalLayout {
+                                spacing: 3px;
+                                Text { text: pkg.name + "  " + pkg.version; font-size: 13.5px; font-weight: 600; color: Theme.text; overflow: elide; }
+                                Text { text: pkg.matched_repo != "" ? ("匹配: " + pkg.matched_repo) : pkg.publisher; font-size: 11.5px; color: pkg.matched_repo != "" ? Theme.primary : Theme.muted; overflow: elide; }
+                            }
+                            HorizontalLayout {
+                                alignment: center;
+                                spacing: 6px;
+                                AppButton {
+                                    label: pkg.imported ? Strings.installed : Strings.import;
+                                    small: true;
+                                    variant: pkg.matched_repo != "" ? 0 : 1;
+                                    enabled: !pkg.imported;
+                                    clicked => { root.import-system(i); }
+                                }
+                            }
+                        }
+                    }
+                    if root.system-packages.length == 0 : Text {
+                        text: Strings.tab_external + " — " + Strings.scan_system;
+                        color: Theme.muted;
+                        horizontal-alignment: center;
+                        font-size: 13px;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component FavouritesPage inherits Rectangle {
+    in-out property <int> tab: 0; // 0 fav, 1 collections, 2 recent, 3 hidden
+    in property <[RepoRow]> fav-items: [];
+    in property <[RepoRow]> recent-items: [];
+    in property <[RepoRow]> hidden-items: [];
+    in property <[CollectionRow]> collections: [];
+    in-out property <string> active-collection: "";
+    in property <[RepoRow]> collection-items: [];
+
+    callback repo-action(string, string);
+    callback tab-changed(int);
+    callback select-collection(string);
+    callback new-collection();
+    callback delete-collection(string);
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 14px;
+
+        HorizontalLayout {
+            spacing: 8px;
+            height: 34px;
+            alignment: start;
+            Chip { label: Strings.tab_fav + " (" + root.fav-items.length + ")"; selected: root.tab == 0; clicked => { root.tab = 0; root.tab-changed(0); } }
+            Chip { label: Strings.tab_collections; selected: root.tab == 1; clicked => { root.tab = 1; root.tab-changed(1); } }
+            Chip { label: Strings.tab_recent + " (" + root.recent-items.length + ")"; selected: root.tab == 2; clicked => { root.tab = 2; root.tab-changed(2); } }
+            Chip { label: Strings.tab_hidden + " (" + root.hidden-items.length + ")"; selected: root.tab == 3; clicked => { root.tab = 3; root.tab-changed(3); } }
+            Rectangle { horizontal-stretch: 1; }
+            if root.tab == 1 : AppButton {
+                label: Strings.new_collection;
+                icon-name: "plus";
+                small: true;
+                variant: 0;
+                clicked => { root.new-collection(); }
+            }
+        }
+
+        if root.tab == 0 : RepoList {
+            items: root.fav-items;
+            repo-action(a, k) => { root.repo-action(a, k); }
+        }
+
+        if root.tab == 1 : VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 8px;
+                height: 34px;
+                alignment: start;
+                Chip { label: Strings.all_favourites; selected: root.active-collection == ""; clicked => { root.select-collection(""); } }
+                for c in root.collections : Chip {
+                    label: c.name;
+                    selected: root.active-collection == c.id;
+                    clicked => { root.select-collection(c.id); }
+                }
+                if root.active-collection != "" : AppButton {
+                    label: Strings.delete_collection;
+                    small: true;
+                    variant: 3;
+                    clicked => { root.delete-collection(root.active-collection); }
+                }
+            }
+            RepoList {
+                items: root.active-collection == "" ? root.fav-items : root.collection-items;
+                repo-action(a, k) => { root.repo-action(a, k); }
+            }
+        }
+
+        if root.tab == 2 : RepoList {
+            items: root.recent-items;
+            repo-action(a, k) => { root.repo-action(a, k); }
+        }
+
+        if root.tab == 3 : RepoList {
+            items: root.hidden-items;
+            repo-action(a, k) => { root.repo-action(a, k); }
+        }
+    }
+}
+
+export component StarredPage inherits Rectangle {
+    in property <[RepoRow]> items: [];
+    in property <bool> loading: false;
+    in property <bool> logged-in: false;
+    in property <string> status-text: "";
+
+    callback load-starred();
+    callback load-more-starred();
+    callback import-all-fav();
+    callback repo-action(string, string);
+    callback open-login();
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 14px;
+
+        Rectangle {
+            height: 72px;
+            border-radius: Theme.r-md;
+            background: Theme.surface;
+            HorizontalLayout {
+                padding-top: 12px; padding-bottom: 12px; padding-left: 18px; padding-right: 18px;
+                spacing: 12px;
+                alignment: space-between;
+                VerticalLayout {
+                    spacing: 3px;
+                    Text { text: Strings.nav_starred + " ★"; font-size: 16px; font-weight: 700; color: Theme.text; }
+                    Text { text: root.status-text != "" ? root.status-text : Strings.starred_hint; font-size: 12.5px; color: Theme.muted; }
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    if !root.logged-in : AppButton {
+                        label: Strings.login;
+                        variant: 0;
+                        small: true;
+                        clicked => { root.open-login(); }
+                    }
+                    if root.logged-in : AppButton {
+                        label: Strings.load_starred;
+                        icon-name: "refresh";
+                        variant: 0;
+                        small: true;
+                        enabled: !root.loading;
+                        clicked => { root.load-starred(); }
+                    }
+                    if root.items.length > 0 : AppButton {
+                        label: Strings.import_starred_fav;
+                        icon-name: "heart";
+                        variant: 1;
+                        small: true;
+                        clicked => { root.import-all-fav(); }
+                    }
+                }
+            }
+        }
+
+        RepoList {
+            items: root.items;
+            repo-action(a, k) => { root.repo-action(a, k); }
+        }
+    }
+}

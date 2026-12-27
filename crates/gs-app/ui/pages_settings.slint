@@ -1,0 +1,384 @@
+import { ScrollView, Slider, Switch } from "std-widgets.slint";
+import { Theme, Strings, Images } from "theme.slint";
+import { MirrorRow, HostTokenRow } from "models.slint";
+import { AppButton, AppIcon, AppInput, Chip } from "widgets.slint";
+
+export component SettingsPage inherits Rectangle {
+    in-out property <int> theme-idx: 1;
+    in-out property <string> accent-color: "#6750A4";
+    in-out property <int> lang-idx: 0;
+    in-out property <bool> reduce-anim: false;
+
+    in property <string> download-dir: "";
+    in-out property <int> threads: 8;
+    in-out property <int> concurrent-downloads: 3;
+    in-out property <bool> silent-install: false;
+    in-out property <bool> auto-install: false;
+    in-out property <bool> verify-sha: true;
+    in-out property <bool> show-archives: true;
+    in-out property <bool> auto-translate: true;
+    in-out property <string> libre-url: "";
+    in-out property <string> my-email: "";
+    in property <string> translate-target: "";
+
+    in property <[MirrorRow]> mirrors: [];
+    in-out property <string> mirror-id: "auto";
+    in-out property <string> custom-mirror: "";
+    in property <string> mirror-status: "";
+    in-out property <length> scroll-y: 0px;
+
+    in-out property <bool> proxy-enabled: false;
+    in-out property <string> proxy-url: "";
+    in property <string> proxy-status: "";
+    in-out property <bool> backend-enabled: true;
+
+    in property <bool> logged-in: false;
+    in property <string> user-login: "";
+    in property <image> user-avatar;
+    in-out property <string> token-host: "codeberg.org";
+    in-out property <string> token-value: "";
+    in property <[HostTokenRow]> host-tokens: [];
+    in property <string> token-status: "";
+    in-out property <string> client-id: "";
+    in property <string> rate-limit-info: "";
+
+    callback setting-changed(string);
+    callback pick-download-dir();
+    callback open-download-dir();
+    callback select-mirror(string);
+    callback test-mirrors();
+    callback add-mirror();
+    callback remove-mirror(string);
+    callback apply-proxy();
+    callback open-login();
+    callback logout();
+    callback add-host-token();
+    callback remove-host-token(string);
+    callback open-url(string);
+    callback open-donate();
+
+    ScrollView {
+        width: parent.width;
+        height: parent.height;
+        content-y <=> root.scroll-y;
+        VerticalLayout {
+            width: parent.width - 8px;
+            padding: 24px;
+            spacing: 18px;
+
+            // Account & Host Tokens card
+            Rectangle {
+                border-radius: Theme.r-lg;
+                background: Theme.card;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 13px;
+                    Text { text: Strings.sec_auth; font-size: 16px; font-weight: 700; color: Theme.text; }
+
+                    HorizontalLayout {
+                        spacing: 14px;
+                        height: 54px;
+                        alignment: space-between;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Rectangle {
+                                width: 50px; height: 50px; border-radius: 25px; background: Theme.primary-soft; clip: true;
+                                if root.logged-in && root.user-avatar.width > 0 : Image { source: root.user-avatar; width: 50px; height: 50px; image-fit: cover; }
+                                if !root.logged-in || root.user-avatar.width == 0 : AppIcon {
+                                    name: "user"; icon-size: 24px; tint: Theme.on-primary-soft;
+                                    x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                                }
+                            }
+                            VerticalLayout {
+                                spacing: 3px;
+                                Text { text: root.logged-in ? (Strings.logged_in_badge + ": @" + root.user-login) : Strings.not_logged_in; font-size: 15px; font-weight: 700; color: Theme.text; }
+                                Text { text: root.rate-limit-info; font-size: 11.5px; color: Theme.muted; }
+                            }
+                        }
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 8px;
+                            if !root.logged-in : AppButton { label: Strings.login; icon-name: "user"; variant: 0; compact: true; clicked => { root.open-login(); } }
+                            if root.logged-in : AppButton { label: Strings.logout; icon-name: "logout"; variant: 3; compact: true; clicked => { root.logout(); } }
+                        }
+                    }
+
+                    Rectangle { height: 1px; background: Theme.border; }
+                    Text { text: Strings.host_tokens_title; font-size: 13.5px; font-weight: 700; color: Theme.text; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Rectangle { width: 190px; AppInput { width: 100%; placeholder: Strings.host_hint; text <=> root.token-host; } }
+                        Rectangle { horizontal-stretch: 1; AppInput { width: 100%; placeholder: Strings.token_hint; password: true; text <=> root.token-value; } }
+                        AppButton { label: Strings.add_token; small: true; variant: 1; clicked => { root.add-host-token(); } }
+                    }
+                    if root.token-status != "" : Text { text: root.token-status; font-size: 12px; color: Theme.primary; }
+                    for ht in root.host-tokens : HorizontalLayout {
+                        height: 32px;
+                        alignment: space-between;
+                        Text {
+                            text: "🌐 " + ht.host + "   ·   " + ht.display_name + "   ·   " + ht.token_preview;
+                            font-size: 12px;
+                            color: Theme.text2;
+                            vertical-alignment: center;
+                        }
+                        AppButton { label: Strings.remove; small: true; variant: 3; clicked => { root.remove-host-token(ht.host); } }
+                    }
+                    Text { text: Strings.client_id_label; font-size: 12.5px; color: Theme.text2; }
+                    AppInput { placeholder: "Ov23linTY28VFpFjFiI9"; text <=> root.client-id; accepted(t) => { root.client-id = t; root.setting-changed("client-id"); } }
+                }
+            }
+
+            // Appearance card
+            Rectangle {
+                border-radius: Theme.r-lg;
+                background: Theme.card;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 13px;
+                    Text { text: Strings.sec_appearance; font-size: 16px; font-weight: 700; color: Theme.text; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        height: 34px;
+                        alignment: start;
+                        Chip { label: Strings.theme_light; icon-name: "sun"; selected: root.theme-idx == 0; clicked => { root.theme-idx = 0; root.setting-changed("theme"); } }
+                        Chip { label: Strings.theme_dark; icon-name: "moon"; selected: root.theme-idx == 1; clicked => { root.theme-idx = 1; root.setting-changed("theme"); } }
+                        Chip { label: Strings.theme_amoled; icon-name: "lock"; selected: root.theme-idx == 2; clicked => { root.theme-idx = 2; root.setting-changed("theme"); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        height: 32px;
+                        alignment: start;
+                        Text { text: Strings.accent_label; font-size: 13px; color: Theme.text2; vertical-alignment: center; width: 110px; }
+                        Rectangle {
+                            width: 30px; height: 30px; border-radius: 15px; background: #6750A4;
+                            border-width: root.accent-color == "#6750A4" ? 3px : 0px; border-color: Theme.text;
+                            TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { root.accent-color = "#6750A4"; root.setting-changed("accent"); } }
+                        }
+                        Rectangle {
+                            width: 30px; height: 30px; border-radius: 15px; background: #0B57D0;
+                            border-width: root.accent-color == "#0B57D0" ? 3px : 0px; border-color: Theme.text;
+                            TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { root.accent-color = "#0B57D0"; root.setting-changed("accent"); } }
+                        }
+                        Rectangle {
+                            width: 30px; height: 30px; border-radius: 15px; background: #006C4C;
+                            border-width: root.accent-color == "#006C4C" ? 3px : 0px; border-color: Theme.text;
+                            TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { root.accent-color = "#006C4C"; root.setting-changed("accent"); } }
+                        }
+                        Rectangle {
+                            width: 30px; height: 30px; border-radius: 15px; background: #9A4500;
+                            border-width: root.accent-color == "#9A4500" ? 3px : 0px; border-color: Theme.text;
+                            TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { root.accent-color = "#9A4500"; root.setting-changed("accent"); } }
+                        }
+                        Rectangle {
+                            width: 30px; height: 30px; border-radius: 15px; background: #8E4956;
+                            border-width: root.accent-color == "#8E4956" ? 3px : 0px; border-color: Theme.text;
+                            TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { root.accent-color = "#8E4956"; root.setting-changed("accent"); } }
+                        }
+                        Rectangle {
+                            width: 30px; height: 30px; border-radius: 15px; background: #00658F;
+                            border-width: root.accent-color == "#00658F" ? 3px : 0px; border-color: Theme.text;
+                            TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { root.accent-color = "#00658F"; root.setting-changed("accent"); } }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        height: 34px;
+                        alignment: start;
+                        Text { text: Strings.language_label; font-size: 13px; color: Theme.text2; vertical-alignment: center; width: 110px; }
+                        Chip { label: "简体中文"; selected: root.lang-idx == 0; clicked => { root.lang-idx = 0; root.setting-changed("lang"); } }
+                        Chip { label: "English"; selected: root.lang-idx == 1; clicked => { root.lang-idx = 1; root.setting-changed("lang"); } }
+                    }
+                }
+            }
+
+            // Downloads card
+            Rectangle {
+                border-radius: Theme.r-lg;
+                background: Theme.card;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 13px;
+                    Text { text: Strings.sec_downloads; font-size: 16px; font-weight: 700; color: Theme.text; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: Strings.download_dir + ":  " + root.download-dir; font-size: 12.5px; color: Theme.text2; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                        AppButton { label: Strings.browse; small: true; variant: 1; clicked => { root.pick-download-dir(); } }
+                        AppButton { label: Strings.open; small: true; variant: 2; clicked => { root.open-download-dir(); } }
+                    }
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text { text: Strings.threads_label + ":  " + root.threads + "  (1 - 256)"; font-size: 14px; font-weight: 700; color: Theme.primary; }
+                        Text { text: "⚡ Max 256 threads"; font-size: 12px; color: Theme.muted; }
+                    }
+                    Slider {
+                        minimum: 1;
+                        maximum: 256;
+                        value: root.threads;
+                        changed(v) => { root.threads = Math.round(v); }
+                        released(v) => { root.threads = Math.round(v); root.setting-changed("threads"); }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        for p in [4, 8, 16, 32, 64, 128, 256] : Chip {
+                            label: "\{p} 线程";
+                            selected: root.threads == p;
+                            clicked => { root.threads = p; root.setting-changed("threads"); }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text { text: Strings.concurrency_label; font-size: 13px; color: Theme.text2; }
+                        Text { text: "\{root.concurrent-downloads}"; font-size: 14px; font-weight: 700; color: Theme.primary; }
+                    }
+                    Slider {
+                        minimum: 1;
+                        maximum: 16;
+                        value: root.concurrent-downloads;
+                        changed(v) => { root.concurrent-downloads = Math.round(v); }
+                        released(v) => { root.concurrent-downloads = Math.round(v); root.setting-changed("threads"); }
+                    }
+
+                    HorizontalLayout { alignment: space-between; Text { text: Strings.silent_install; font-size: 13px; color: Theme.text; vertical-alignment: center; } Switch { checked: root.silent-install; toggled => { root.silent-install = self.checked; root.setting-changed("switches"); } } }
+                    HorizontalLayout { alignment: space-between; Text { text: Strings.auto_install; font-size: 13px; color: Theme.text; vertical-alignment: center; } Switch { checked: root.auto-install; toggled => { root.auto-install = self.checked; root.setting-changed("switches"); } } }
+                    HorizontalLayout { alignment: space-between; Text { text: Strings.verify_sha; font-size: 13px; color: Theme.text; vertical-alignment: center; } Switch { checked: root.verify-sha; toggled => { root.verify-sha = self.checked; root.setting-changed("switches"); } } }
+                    HorizontalLayout { alignment: space-between; Text { text: Strings.show_archives; font-size: 13px; color: Theme.text; vertical-alignment: center; } Switch { checked: root.show-archives; toggled => { root.show-archives = self.checked; root.setting-changed("switches"); } } }
+                    HorizontalLayout { alignment: space-between; Text { text: Strings.auto_translate_details; font-size: 13px; color: Theme.text; vertical-alignment: center; } Switch { checked: root.auto-translate; toggled => { root.auto-translate = self.checked; root.setting-changed("switches"); } } }
+                }
+            }
+
+            // Free translation settings card
+            Rectangle {
+                border-radius: Theme.r-lg;
+                background: Theme.card;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Text { text: Strings.translate_settings; font-size: 16px; font-weight: 700; color: Theme.text; }
+                    Text { text: Strings.translate_target_lang + ": " + root.translate-target; font-size: 13px; color: Theme.primary; font-weight: 600; }
+                    AppInput { placeholder: Strings.libre_url_hint; text <=> root.libre-url; accepted(t) => { root.setting-changed("translate-extra"); } }
+                    AppInput { placeholder: Strings.my_email_hint; text <=> root.my-email; accepted(t) => { root.setting-changed("translate-extra"); } }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: start;
+                        AppButton { label: Strings.save_translate; small: true; variant: 1; clicked => { root.setting-changed("translate-extra"); } }
+                    }
+                    Text { text: Strings.translate_provider_hint; font-size: 12px; color: Theme.muted; wrap: word-wrap; }
+                }
+            }
+
+            // Mirrors card
+            Rectangle {
+                border-radius: Theme.r-lg;
+                background: Theme.card;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 13px;
+                    Text { text: Strings.sec_mirrors; font-size: 16px; font-weight: 700; color: Theme.text; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: space-between;
+                        Text { text: root.mirror-status != "" ? root.mirror-status : "Mirror acceleration for release assets & README images"; font-size: 12px; color: Theme.muted; vertical-alignment: center; }
+                        AppButton { label: Strings.test_mirrors; icon-name: "sliders"; small: true; variant: 1; clicked => { root.test-mirrors(); } }
+                    }
+
+                    for m in root.mirrors : Rectangle {
+                        height: 46px;
+                        border-radius: Theme.r-md;
+                        background: m.is_selected ? Theme.primary-soft : Theme.surface;
+                        border-width: 1px;
+                        border-color: m.is_selected ? Theme.primary : Theme.border;
+                        TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { root.select-mirror(m.id); } }
+                        HorizontalLayout {
+                            padding-left: 12px; padding-right: 10px; spacing: 10px; alignment: space-between;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Rectangle { width: 9px; height: 9px; border-radius: 5px; background: m.status_color; y: (parent.height - self.height) / 2; }
+                                Text { text: m.name; font-size: 13px; font-weight: m.is_selected ? 700 : 400; color: m.is_selected ? Theme.on-primary-soft : Theme.text; vertical-alignment: center; }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text { text: m.latency_text; font-size: 12px; color: Theme.text2; vertical-alignment: center; }
+                                if m.is_custom : AppButton { label: Strings.remove; small: true; variant: 3; clicked => { root.remove-mirror(m.id); } }
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Rectangle { horizontal-stretch: 1; AppInput { width: 100%; placeholder: Strings.custom_mirror_hint; text <=> root.custom-mirror; } }
+                        AppButton { label: Strings.add_mirror; small: true; variant: 1; clicked => { root.add-mirror(); } }
+                    }
+                }
+            }
+
+            // Network card
+            Rectangle {
+                border-radius: Theme.r-lg;
+                background: Theme.card;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 13px;
+                    Text { text: Strings.sec_network; font-size: 16px; font-weight: 700; color: Theme.text; }
+                    HorizontalLayout { alignment: space-between; Text { text: Strings.proxy_enable; font-size: 13px; color: Theme.text; } Switch { checked: root.proxy-enabled; toggled => { root.proxy-enabled = self.checked; } } }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Rectangle { horizontal-stretch: 1; AppInput { width: 100%; placeholder: Strings.proxy_hint; text <=> root.proxy-url; } }
+                        AppButton { label: Strings.apply_proxy; small: true; variant: 1; clicked => { root.apply-proxy(); } }
+                    }
+                    if root.proxy-status != "" : Text { text: root.proxy-status; font-size: 12px; color: Theme.success; }
+                    HorizontalLayout { alignment: space-between; Text { text: Strings.backend_enable; font-size: 13px; color: Theme.text; } Switch { checked: root.backend-enabled; toggled => { root.backend-enabled = self.checked; root.setting-changed("switches"); } } }
+                }
+            }
+
+            // About & Donate card
+            Rectangle {
+                border-radius: Theme.r-lg;
+                background: Theme.card;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 13px;
+                    Text { text: Strings.sec_about; font-size: 16px; font-weight: 700; color: Theme.text; }
+                    HorizontalLayout {
+                        spacing: 20px;
+                        Rectangle {
+                            width: 148px; height: 200px; border-radius: Theme.r-md; background: #07C160; clip: true;
+                            Image { source: Images.donate_qr; width: 100%; height: 100%; image-fit: cover; }
+                            TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { root.open-donate(); } }
+                        }
+                        VerticalLayout {
+                            spacing: 10px;
+                            Text { text: Strings.donate_title; font-size: 16px; font-weight: 700; color: Theme.text; }
+                            Text { text: Strings.donate_body; font-size: 12.5px; color: Theme.text2; wrap: word-wrap; }
+                            Text { text: Strings.about_body; font-size: 11.5px; color: Theme.muted; wrap: word-wrap; }
+                            HorizontalLayout {
+                                alignment: start;
+                                spacing: 8px;
+                                AppButton { label: Strings.view_donate; icon-name: "gift"; small: true; variant: 0; clicked => { root.open-donate(); } }
+                                AppButton { label: Strings.visit_repo; icon-name: "external"; small: true; variant: 2; clicked => { root.open-url("https://github.com/komi-store/komi-store"); } }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { height: 24px; }
+        }
+    }
+}

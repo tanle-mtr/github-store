@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'org.githubstore.rust'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "org.githubstore.rust"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    // Pure Rust app: package prebuilt libgithub_store.so placed under src/main/jniLibs/<abi>/
+    sourceSets {
+        main {
+            jniLibs.srcDirs = ['src/main/jniLibs']
+        }
+    }
+
+    signingConfigs {
+        release {
+            def ksFile = System.getenv("GS_KEYSTORE_FILE")
+            if (ksFile != null && ksFile.length() > 0) {
+                storeFile file(ksFile)
+                storePassword System.getenv("GS_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("GS_KEY_ALIAS")
+                keyPassword System.getenv("GS_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            def ksFile = System.getenv("GS_KEYSTORE_FILE")
+            if (ksFile != null && ksFile.length() > 0) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+}

@@ -1,0 +1,16 @@
+# Project-local Cargo configuration (portable across Windows / macOS / Linux / Android).
+# Does NOT touch the OS system proxy or global cargo config.
+# MSVC link.exe / LIB / INCLUDE are provided by rustup + Visual Studio Build Tools
+# (or `ilammy/msvc-dev-cmd@v1` in GitHub Actions).
+
+[http]
+check-revoke = false
+timeout = 600
+low-speed-limit = 1
+multiplexing = true
+
+[net]
+retry = 5
+
+[env]
+VSLANG = "1033"

@@ -1,0 +1,151 @@
+export struct RepoRow {
+    key: string,
+    host: string,
+    owner: string,
+    name: string,
+    full_name: string,
+    description: string,
+    stars_text: string,
+    forks_text: string,
+    downloads_text: string,
+    language: string,
+    lang_color: color,
+    license: string,
+    latest_tag: string,
+    platform_badges: string,
+    rating_text: string,
+    has_rating: bool,
+    is_fav: bool,
+    is_installed: bool,
+    has_update: bool,
+    avatar: image,
+    initials: string,
+    avatar_bg: color,
+    forge_label: string,
+    html_url: string,
+}
+
+export struct AssetRow {
+    asset_id: string,
+    name: string,
+    size_text: string,
+    downloads_text: string,
+    platform_label: string,
+    arch_label: string,
+    format_label: string,
+    status_label: string,
+    status_kind: int,
+    sha256_available: bool,
+    is_recommended: bool,
+    installable_here: bool,
+    url: string,
+}
+
+export struct ReleaseRow {
+    id: string,
+    tag: string,
+    title: string,
+    published_text: string,
+    is_prerelease: bool,
+    downloads_text: string,
+    is_expanded: bool,
+    line_label: string,
+    assets_count_text: string,
+    assets: [AssetRow],
+}
+
+export struct InstalledRow {
+    id: string,
+    app_name: string,
+    repo_full_name: string,
+    key: string,
+    version: string,
+    latest_version: string,
+    has_update: bool,
+    pending: bool,
+    install_kind_text: string,
+    auto_update: bool,
+    avatar: image,
+    initials: string,
+    install_path: string,
+}
+
+export struct DownloadRow {
+    id: string,
+    title: string,
+    full_name: string,
+    file_name: string,
+    status_key: string,
+    status_label: string,
+    status_color: color,
+    progress: float,
+    percent_text: string,
+    size_text: string,
+    speed_text: string,
+    mirror_text: string,
+    error_text: string,
+    can_pause: bool,
+    can_resume: bool,
+    can_cancel: bool,
+    is_completed: bool,
+}
+
+export struct MdBlockData {
+    kind: int,
+    text: string,
+    img: image,
+    has_img: bool,
+    img_h: int,
+}
+
+export struct ReviewRow {
+    id: string,
+    author_login: string,
+    avatar: image,
+    rating: int,
+    stars_text: string,
+    text: string,
+    version: string,
+    platform: string,
+    date_text: string,
+    score_text: string,
+    my_vote: int,
+    is_mine: bool,
+    reply_text: string,
+    reply_author: string,
+    hidden: bool,
+}
+
+export struct CollectionRow {
+    id: string,
+    name: string,
+    selected: bool,
+}
+
+export struct MirrorRow {
+    id: string,
+    name: string,
+    template: string,
+    latency_text: string,
+    is_selected: bool,
+    status_color: color,
+    is_custom: bool,
+}
+
+export struct HostTokenRow {
+    host: string,
+    display_name: string,
+    token_preview: string,
+    created_text: string,
+}
+
+export struct SystemPkgRow {
+    name: string,
+    version: string,
+    publisher: string,
+    install_location: string,
+    uninstall_string: string,
+    display_icon: string,
+    matched_repo: string,
+    imported: bool,
+}

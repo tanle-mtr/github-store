@@ -1,0 +1,510 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Strings, Images } from "theme.slint";
+import { AssetRow } from "models.slint";
+import { AppButton, AppIcon, AppInput, AppTextArea, Badge, Chip, IconButton } from "widgets.slint";
+
+export component LoginDialog inherits Rectangle {
+    in-out property <int> tab: 0;
+    in-out property <string> pat-text: "";
+    in property <string> pat-url: "";
+    in property <string> oauth-url: "";
+    in property <string> status-text: "";
+    in property <bool> busy: false;
+    in property <string> device-user-code: "";
+    in property <string> device-uri: "";
+    in property <string> device-remaining: "";
+    in-out property <string> handoff-input: "";
+
+    callback close();
+    callback open-url(string);
+    callback copy-text(string);
+    callback submit-pat(string);
+    callback start-device();
+    callback cancel-device();
+    callback consume-handoff(string);
+
+    background: Theme.overlay;
+    TouchArea { }
+
+    Rectangle {
+        width: Math.min(root.width - 40px, 680px);
+        height: Math.min(root.height - 40px, 660px);
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: 22px;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: Theme.border;
+        clip: true;
+
+        VerticalLayout {
+            Rectangle {
+                height: 62px;
+                background: Theme.surface;
+                HorizontalLayout {
+                    padding-left: 24px;
+                    padding-right: 16px;
+                    alignment: space-between;
+                    Text { text: Strings.login_title; font-size: 19px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                    IconButton { icon-name: "close"; clicked => { root.close(); } }
+                }
+            }
+
+            VerticalLayout {
+                padding-top: 22px; padding-bottom: 22px; padding-left: 26px; padding-right: 26px;
+                spacing: 16px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    height: 34px;
+                    alignment: start;
+                    Chip { label: Strings.login_tab_pat; selected: root.tab == 0; clicked => { root.tab = 0; } }
+                    Chip { label: Strings.login_tab_device; selected: root.tab == 1; clicked => { root.tab = 1; } }
+                    Chip { label: Strings.login_tab_oauth; selected: root.tab == 2; clicked => { root.tab = 2; } }
+                }
+
+                // Tab 0: Pre-scoped Token generation link (user request highlight!)
+                if root.tab == 0 : VerticalLayout {
+                    spacing: 12px;
+                    Text { text: Strings.pat_desc; font-size: 13px; color: Theme.text2; wrap: word-wrap; }
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        height: 26px;
+                        alignment: start;
+                        Text { text: "预选权限: "; font-size: 11.5px; color: Theme.muted; vertical-alignment: center; }
+                        Badge { text: "repo √"; bg: Theme.success-soft; fg: Theme.success; }
+                        Badge { text: "read:user √"; bg: Theme.success-soft; fg: Theme.success; }
+                        Badge { text: "user:email √"; bg: Theme.success-soft; fg: Theme.success; }
+                        Badge { text: "gist √"; bg: Theme.success-soft; fg: Theme.success; }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        AppButton {
+                            label: Strings.open_prescoped_pat;
+                            icon-name: "external";
+                            variant: 0;
+                            compact: true;
+                            clicked => { root.open-url(root.pat-url); }
+                        }
+                        AppButton {
+                            label: Strings.copy_prescoped_url;
+                            icon-name: "copy";
+                            variant: 1;
+                            compact: true;
+                            clicked => { root.copy-text(root.pat-url); }
+                        }
+                    }
+
+                    Text {
+                        text: root.pat-url;
+                        font-size: 10.5px;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                        font-family: "monospace";
+                    }
+
+                    Rectangle { height: 1px; background: Theme.border; }
+
+                    Text { text: Strings.or_oauth_url; font-size: 12.5px; color: Theme.text2; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        AppButton { label: Strings.open_url; icon-name: "external"; small: true; variant: 1; clicked => { root.open-url(root.oauth-url); } }
+                        AppButton { label: Strings.copy; icon-name: "copy"; small: true; variant: 2; clicked => { root.copy-text(root.oauth-url); } }
+                    }
+
+                    AppInput {
+                        placeholder: Strings.paste_pat_hint;
+                        password: true;
+                        text <=> root.pat-text;
+                        accepted(t) => { if t != "" { root.submit-pat(t); } }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 12px;
+                        AppButton {
+                            label: Strings.verify_login;
+                            icon-name: "lock";
+                            variant: 0;
+                            compact: true;
+                            enabled: !root.busy && root.pat-text != "";
+                            clicked => { root.submit-pat(root.pat-text); }
+                        }
+                        Text {
+                            text: root.status-text;
+                            font-size: 12px;
+                            color: Theme.primary;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                // Tab 1: Device Flow
+                if root.tab == 1 : VerticalLayout {
+                    spacing: 14px;
+                    Text { text: Strings.device_desc; font-size: 13px; color: Theme.text2; wrap: word-wrap; }
+
+                    if root.device-user-code != "" : Rectangle {
+                        height: 90px;
+                        border-radius: Theme.r-md;
+                        background: Theme.primary-soft;
+                        Text {
+                            text: root.device-user-code;
+                            font-size: 32px;
+                            font-weight: 800;
+                            color: Theme.on-primary-soft;
+                            letter-spacing: 3px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    if root.device-user-code == "" : HorizontalLayout {
+                        alignment: start;
+                        AppButton { label: Strings.start_device; icon-name: "shield"; variant: 0; enabled: !root.busy; clicked => { root.start-device(); } }
+                    }
+
+                    if root.device-user-code != "" : HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        AppButton { label: Strings.copy; icon-name: "copy"; small: true; variant: 1; clicked => { root.copy-text(root.device-user-code); } }
+                        AppButton { label: Strings.open_device_page; icon-name: "external"; small: true; variant: 0; clicked => { root.open-url(root.device-uri); } }
+                        AppButton { label: Strings.cancel; small: true; variant: 2; clicked => { root.cancel-device(); } }
+                    }
+
+                    if root.device-remaining != "" : Text { text: root.device-remaining; font-size: 12px; color: Theme.muted; }
+                    Text { text: root.status-text; font-size: 12.5px; color: Theme.primary; wrap: word-wrap; }
+                }
+
+                // Tab 2: OAuth URL + Handoff
+                if root.tab == 2 : VerticalLayout {
+                    spacing: 12px;
+                    Text { text: Strings.or_oauth_url; font-size: 13px; color: Theme.text2; wrap: word-wrap; }
+                    Text { text: root.oauth-url; font-size: 11px; color: Theme.primary; wrap: word-wrap; font-family: "monospace"; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        AppButton { label: Strings.open_url; icon-name: "external"; small: true; variant: 0; clicked => { root.open-url(root.oauth-url); } }
+                        AppButton { label: Strings.copy; icon-name: "copy"; small: true; variant: 1; clicked => { root.copy-text(root.oauth-url); } }
+                    }
+
+                    Rectangle { height: 1px; background: Theme.border; }
+
+                    Text { text: Strings.handoff_hint; font-size: 12.5px; color: Theme.text2; wrap: word-wrap; }
+                    AppInput { placeholder: "githubstore://auth?handoff=... 或 handoff 字符串"; text <=> root.handoff-input; }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        AppButton {
+                            label: Strings.consume_handoff;
+                            icon-name: "check";
+                            small: true;
+                            variant: 0;
+                            enabled: root.handoff-input != "";
+                            clicked => { root.consume-handoff(root.handoff-input); }
+                        }
+                    }
+                    Text { text: root.status-text; font-size: 12px; color: Theme.warning; wrap: word-wrap; }
+                }
+
+                Rectangle { vertical-stretch: 1; }
+            }
+        }
+    }
+}
+
+export component ReviewDialog inherits Rectangle {
+    in-out property <int> rating: 5;
+    in-out property <string> body: "";
+    in property <string> version-text: "";
+    in property <string> status-text: "";
+    in property <bool> busy: false;
+    in property <bool> is-edit: false;
+
+    callback close();
+    callback submit();
+
+    background: Theme.overlay;
+    TouchArea { }
+
+    Rectangle {
+        width: 520px;
+        height: 460px;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: 22px;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: Theme.border;
+
+        VerticalLayout {
+            padding: 24px;
+            spacing: 14px;
+            HorizontalLayout {
+                alignment: space-between;
+                Text { text: root.is-edit ? Strings.edit_review : Strings.rating_title; font-size: 18px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                IconButton { icon-name: "close"; clicked => { root.close(); } }
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                height: 48px;
+                alignment: center;
+                for i in [1, 2, 3, 4, 5] : Rectangle {
+                    width: 48px;
+                    height: 44px;
+                    border-radius: 10px;
+                    background: i <= root.rating ? Theme.primary-soft : Theme.surface;
+                    Text {
+                        text: i <= root.rating ? "★" : "☆";
+                        font-size: 26px;
+                        color: i <= root.rating ? Theme.star : Theme.muted;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { root.rating = i; } }
+                }
+            }
+
+            Text { text: Strings.tab_releases + ": " + root.version-text; font-size: 12px; color: Theme.muted; }
+
+            AppTextArea {
+                text <=> root.body;
+                placeholder: Strings.rating_text_hint;
+                area-height: 140px;
+            }
+
+            if root.status-text != "" : Text { text: root.status-text; font-size: 12px; color: Theme.danger; wrap: word-wrap; }
+
+            HorizontalLayout {
+                alignment: end;
+                spacing: 10px;
+                AppButton { label: Strings.cancel; variant: 2; compact: true; clicked => { root.close(); } }
+                AppButton { label: Strings.submit; variant: 0; compact: true; enabled: !root.busy && root.rating >= 1; clicked => { root.submit(); } }
+            }
+        }
+    }
+}
+
+export component AssetPickerDialog inherits Rectangle {
+    in property <[AssetRow]> assets: [];
+    in property <string> title: "";
+
+    callback close();
+    callback asset-action(string, string);
+
+    background: Theme.overlay;
+    TouchArea { }
+
+    Rectangle {
+        width: Math.min(root.width - 60px, 820px);
+        height: Math.min(root.height - 60px, 660px);
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: 22px;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: Theme.border;
+
+        VerticalLayout {
+            Rectangle {
+                height: 60px;
+                background: Theme.surface;
+                HorizontalLayout {
+                    padding-left: 22px;
+                    padding-right: 16px;
+                    alignment: space-between;
+                    Text { text: Strings.choose_asset + "  " + root.title; font-size: 17px; font-weight: 700; color: Theme.text; vertical-alignment: center; overflow: elide; }
+                    IconButton { icon-name: "close"; clicked => { root.close(); } }
+                }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 8px;
+                    for a in root.assets : Rectangle {
+                        height: 62px;
+                        border-radius: Theme.r-md;
+                        background: Theme.card;
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 12px;
+                            alignment: space-between;
+                            VerticalLayout {
+                                spacing: 3px;
+                                Text { text: a.name; font-size: 13px; font-weight: 600; color: Theme.text; overflow: elide; vertical-alignment: center; }
+                                Text { text: a.platform_label + " · " + a.arch_label + " · " + a.size_text; font-size: 11px; color: Theme.muted; }
+                            }
+                            HorizontalLayout {
+                                alignment: center;
+                                spacing: 6px;
+                                AppButton { label: Strings.copy; small: true; variant: 2; clicked => { root.asset-action("copy", a.asset_id); } }
+                                AppButton { label: Strings.download_only; small: true; variant: 1; clicked => { root.asset-action("download", a.asset_id); } }
+                                AppButton { label: Strings.download_install; small: true; variant: 0; clicked => { root.asset-action("install", a.asset_id); } }
+                            }
+                        }
+                    }
+                    if root.assets.length == 0 : Text { text: Strings.loading; color: Theme.muted; horizontal-alignment: center; font-size: 13px; }
+                }
+            }
+        }
+    }
+}
+
+export component CollectionDialog inherits Rectangle {
+    in-out property <string> name: "";
+
+    callback close();
+    callback create();
+
+    background: Theme.overlay;
+    TouchArea { }
+
+    Rectangle {
+        width: 420px;
+        height: 220px;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: 20px;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: Theme.border;
+
+        VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            Text { text: Strings.new_collection; font-size: 17px; font-weight: 700; color: Theme.text; }
+            AppInput { placeholder: Strings.collection_name_hint; text <=> root.name; accepted(t) => { if t != "" { root.create(); } } }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 10px;
+                AppButton { label: Strings.cancel; variant: 2; compact: true; clicked => { root.close(); } }
+                AppButton { label: Strings.create; variant: 0; compact: true; enabled: root.name != ""; clicked => { root.create(); } }
+            }
+        }
+    }
+}
+
+export component ConfirmDialog inherits Rectangle {
+    in property <string> title: "";
+    in property <string> message: "";
+
+    callback cancel();
+    callback confirm();
+
+    background: Theme.overlay;
+    TouchArea { }
+
+    Rectangle {
+        width: 440px;
+        height: 220px;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: 20px;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: Theme.border;
+
+        VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            Text { text: root.title; font-size: 18px; font-weight: 700; color: Theme.text; }
+            Text { text: root.message; font-size: 13.5px; color: Theme.text2; wrap: word-wrap; vertical-stretch: 1; }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 10px;
+                AppButton { label: Strings.cancel; variant: 2; compact: true; clicked => { root.cancel(); } }
+                AppButton { label: Strings.confirm; variant: 0; compact: true; clicked => { root.confirm(); } }
+            }
+        }
+    }
+}
+
+export component ReportDialog inherits Rectangle {
+    in property <string> status-text: "";
+
+    callback close();
+    callback report-action(string);
+
+    background: Theme.overlay;
+    TouchArea { }
+
+    Rectangle {
+        width: 440px;
+        height: 290px;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: 20px;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: Theme.border;
+
+        VerticalLayout {
+            padding: 24px;
+            spacing: 14px;
+            Text { text: Strings.report; font-size: 18px; font-weight: 700; color: Theme.text; }
+            Text { text: "选择举报原因（由官方后台人工审核）："; font-size: 12.5px; color: Theme.text2; }
+            for r in ["spam", "offensive", "off_topic", "other"] : Rectangle {
+                height: 34px;
+                border-radius: 8px;
+                background: Theme.surface;
+                Text { x: 14px; text: r == "spam" ? "垃圾广告 (spam)" : (r == "offensive" ? "不当言论 (offensive)" : (r == "off_topic" ? "文不对题 (off_topic)" : "其他 (other)")); font-size: 13px; color: Theme.text; vertical-alignment: center; }
+                TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { root.report-action(r); } }
+            }
+            HorizontalLayout {
+                alignment: space-between;
+                Text { text: root.status-text; font-size: 12px; color: Theme.success; vertical-alignment: center; }
+                AppButton { label: Strings.close; small: true; variant: 1; clicked => { root.close(); } }
+            }
+        }
+    }
+}
+
+export component DonateDialog inherits Rectangle {
+    callback close();
+
+    background: Theme.overlay;
+    TouchArea { }
+
+    Rectangle {
+        width: 460px;
+        height: 640px;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: 24px;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: Theme.border;
+
+        VerticalLayout {
+            padding: 24px;
+            spacing: 14px;
+            HorizontalLayout {
+                alignment: space-between;
+                Text { text: Strings.donate_title; font-size: 20px; font-weight: 800; color: Theme.text; vertical-alignment: center; }
+                IconButton { icon-name: "close"; clicked => { root.close(); } }
+            }
+            Text { text: Strings.donate_body; font-size: 13px; color: Theme.text2; wrap: word-wrap; }
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 250px;
+                    height: 340px;
+                    border-radius: 16px;
+                    background: #07C160;
+                    clip: true;
+                    Image {
+                        source: Images.donate_qr;
+                        width: 100%;
+                        height: 100%;
+                        image-fit: cover;
+                    }
+                }
+            }
+            Text { text: "微信支付 · 天天  感谢你的支持"; font-size: 13px; color: Theme.success; horizontal-alignment: center; font-weight: 600; }
+        }
+    }
+}

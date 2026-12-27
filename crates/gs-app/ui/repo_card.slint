@@ -1,0 +1,262 @@
+import { Theme, Strings } from "theme.slint";
+import { RepoRow } from "models.slint";
+import { AppButton, AppIcon, AvatarBox, Badge, IconButton } from "widgets.slint";
+
+export component RepoShelfCard inherits Rectangle {
+    in property <RepoRow> item;
+    callback repo-action(string, string); // action, key
+
+    width: 304px;
+    height: 216px;
+    border-radius: Theme.r-lg;
+    background: ta.has-hover ? Theme.card-hover : Theme.card;
+    border-width: 1px;
+    border-color: Theme.border;
+    clip: true;
+    animate background { duration: Theme.anim-dur; }
+
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.repo-action("open", root.item.key); }
+    }
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 9px;
+
+        HorizontalLayout {
+            spacing: 12px;
+            height: 44px;
+            AvatarBox {
+                img: root.item.avatar;
+                initials: root.item.initials;
+                bg: root.item.avatar_bg;
+                box-size: 44px;
+                circle: true;
+            }
+            VerticalLayout {
+                spacing: 2px;
+                Text {
+                    text: root.item.name;
+                    font-size: 15px;
+                    font-weight: 700;
+                    color: Theme.text;
+                    overflow: elide;
+                }
+                Text {
+                    text: "@" + root.item.owner;
+                    font-size: 11.5px;
+                    color: Theme.muted;
+                    overflow: elide;
+                }
+            }
+        }
+
+        Text {
+            text: root.item.description == "" ? root.item.full_name : root.item.description;
+            font-size: 12.5px;
+            color: Theme.text2;
+            wrap: word-wrap;
+            height: 36px;
+            overflow: elide;
+        }
+
+        HorizontalLayout {
+            height: 22px;
+            alignment: space-between;
+            Text {
+                text: root.item.platform_badges == "" ? root.item.forge_label : root.item.platform_badges;
+                font-size: 11px;
+                color: Theme.primary;
+                vertical-alignment: center;
+            }
+            if root.item.has_rating : Text {
+                text: root.item.rating_text;
+                font-size: 11px;
+                color: Theme.star;
+                vertical-alignment: center;
+            }
+        }
+
+        Rectangle { height: 1px; background: Theme.border; }
+
+        HorizontalLayout {
+            height: 30px;
+            alignment: space-between;
+            Text {
+                text: "★ " + root.item.stars_text + "   ↓ " + root.item.downloads_text;
+                font-size: 11.5px;
+                color: Theme.text2;
+                vertical-alignment: center;
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 14px;
+                    background: fav-ta.has-hover ? Theme.surface3 : transparent;
+                    AppIcon {
+                        name: root.item.is_fav ? "heart-fill" : "heart";
+                        icon-size: 15px;
+                        tint: root.item.is_fav ? Theme.danger : Theme.muted;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                    fav-ta := TouchArea {
+                        mouse-cursor: MouseCursor.pointer;
+                        clicked => { root.repo-action("fav", root.item.key); }
+                    }
+                }
+                AppButton {
+                    label: Strings.download_only == "仅下载" ? "下载" : "Get";
+                    icon-name: "download";
+                    small: true;
+                    variant: 1;
+                    clicked => { root.repo-action("quick-download", root.item.key); }
+                }
+            }
+        }
+    }
+}
+
+export component RepoListCard inherits Rectangle {
+    in property <RepoRow> item;
+    callback repo-action(string, string);
+
+    height: 108px;
+    border-radius: Theme.r-lg;
+    background: ta.has-hover ? Theme.card-hover : Theme.card;
+    border-width: 1px;
+    border-color: Theme.border;
+    animate background { duration: Theme.anim-dur; }
+
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.repo-action("open", root.item.key); }
+    }
+
+    HorizontalLayout {
+        padding-top: 16px; padding-bottom: 16px; padding-left: 18px; padding-right: 18px;
+        spacing: 16px;
+        alignment: space-between;
+
+        HorizontalLayout {
+            spacing: 15px;
+            AvatarBox {
+                img: root.item.avatar;
+                initials: root.item.initials;
+                bg: root.item.avatar_bg;
+                box-size: 52px;
+                circle: false;
+                y: (parent.height - self.height) / 2;
+            }
+
+            VerticalLayout {
+                spacing: 5px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Text {
+                        text: root.item.full_name;
+                        font-size: 15.5px;
+                        font-weight: 700;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
+                    if root.item.forge_label != "GitHub" : Badge {
+                        text: root.item.forge_label;
+                        bg: Theme.primary-soft;
+                        fg: Theme.on-primary-soft;
+                    }
+                    if root.item.is_installed : Badge {
+                        text: Strings.installed;
+                        bg: Theme.success-soft;
+                        fg: Theme.success;
+                    }
+                    if root.item.has_update : Badge {
+                        text: Strings.update_available;
+                        bg: Theme.warning-soft;
+                        fg: Theme.warning;
+                    }
+                }
+
+                Text {
+                    text: root.item.description == "" ? "Open-source release on " + root.item.forge_label : root.item.description;
+                    font-size: 12.5px;
+                    color: Theme.text2;
+                    overflow: elide;
+                }
+
+                HorizontalLayout {
+                    spacing: 14px;
+                    alignment: start;
+                    height: 20px;
+                    if root.item.language != "" : Text {
+                        text: "● " + root.item.language;
+                        font-size: 11.5px;
+                        color: root.item.lang_color;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: "★ " + root.item.stars_text + "  Fork " + root.item.forks_text;
+                        font-size: 11.5px;
+                        color: Theme.muted;
+                        vertical-alignment: center;
+                    }
+                    if root.item.latest_tag != "" : Text {
+                        text: root.item.latest_tag;
+                        font-size: 11.5px;
+                        color: Theme.primary;
+                        vertical-alignment: center;
+                    }
+                    if root.item.platform_badges != "" : Text {
+                        text: root.item.platform_badges;
+                        font-size: 11.5px;
+                        color: Theme.muted;
+                        vertical-alignment: center;
+                    }
+                    if root.item.has_rating : Text {
+                        text: root.item.rating_text;
+                        font-size: 11.5px;
+                        color: Theme.star;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: center;
+                IconButton {
+                    icon-name: root.item.is_fav ? "heart-fill" : "heart";
+                    fg: root.item.is_fav ? Theme.danger : Theme.muted;
+                    btn-size: 36px;
+                    clicked => { root.repo-action("fav", root.item.key); }
+                }
+                AppButton {
+                    label: Strings.details;
+                    variant: 1;
+                    compact: true;
+                    clicked => { root.repo-action("open", root.item.key); }
+                }
+                AppButton {
+                    label: root.item.is_installed ? Strings.details : (Strings.download_only == "仅下载" ? "下载" : "Get");
+                    icon-name: root.item.is_installed ? "chevron-right" : "download";
+                    variant: 0;
+                    compact: true;
+                    clicked => {
+                        if root.item.is_installed {
+                            root.repo-action("open", root.item.key);
+                        } else {
+                            root.repo-action("quick-download", root.item.key);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

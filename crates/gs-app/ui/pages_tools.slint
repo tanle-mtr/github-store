@@ -1,0 +1,301 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Strings } from "theme.slint";
+import { DownloadRow, RepoRow } from "models.slint";
+import { AppButton, AppIcon, AppInput, AvatarBox, Badge, ProgressBarCustom } from "widgets.slint";
+import { RepoListCard } from "repo_card.slint";
+
+export component DownloadsPage inherits Rectangle {
+    in property <[DownloadRow]> tasks: [];
+    in property <string> summary-text: "";
+
+    callback task-action(string, string); // action, id
+    callback pause-all();
+    callback resume-all();
+    callback clear-finished();
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 14px;
+
+        HorizontalLayout {
+            spacing: 8px;
+            height: 36px;
+            alignment: space-between;
+            Text {
+                text: root.summary-text != "" ? root.summary-text : Strings.nav_downloads;
+                font-size: 14px;
+                color: Theme.text2;
+                vertical-alignment: center;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                AppButton { label: Strings.pause_all; icon-name: "pause"; small: true; variant: 1; clicked => { root.pause-all(); } }
+                AppButton { label: Strings.resume_all; icon-name: "play"; small: true; variant: 1; clicked => { root.resume-all(); } }
+                AppButton { label: Strings.clear_finished; icon-name: "trash"; small: true; variant: 2; clicked => { root.clear-finished(); } }
+            }
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: parent.width - 8px;
+                spacing: 10px;
+                for t in root.tasks : Rectangle {
+                    height: 134px;
+                    border-radius: Theme.r-lg;
+                    background: Theme.card;
+                    border-width: 1px;
+                    border-color: Theme.border;
+
+                    VerticalLayout {
+                        padding-top: 14px; padding-bottom: 14px; padding-left: 18px; padding-right: 18px;
+                        spacing: 8px;
+
+                        HorizontalLayout {
+                            alignment: space-between;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                alignment: start;
+                                Text {
+                                    text: t.file_name;
+                                    font-size: 14.5px;
+                                    font-weight: 700;
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                }
+                                Badge {
+                                    text: t.status_label;
+                                    bg: t.status_key == "completed" ? Theme.success-soft :
+                                        t.status_key == "failed" ? Theme.danger-soft :
+                                        t.status_key == "running" ? Theme.primary-soft : Theme.surface2;
+                                    fg: t.status_color;
+                                }
+                            }
+                            Text {
+                                text: t.mirror_text;
+                                font-size: 11px;
+                                color: Theme.muted;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        ProgressBarCustom {
+                            value: t.progress;
+                            bar-color: t.status_key == "completed" ? Theme.success :
+                                       t.status_key == "failed" ? Theme.danger :
+                                       Theme.primary;
+                            bar-height: 8px;
+                        }
+
+                        HorizontalLayout {
+                            alignment: space-between;
+                            Text {
+                                text: t.error_text != "" ? (t.size_text + "  ·  错误: " + t.error_text) : t.size_text;
+                                font-size: 12px;
+                                color: t.error_text != "" ? Theme.danger : Theme.text2;
+                                overflow: elide;
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: t.percent_text + (t.speed_text != "" ? "  ·  " + t.speed_text : "");
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                }
+                                if t.can_pause : AppButton {
+                                    label: Strings.pause;
+                                    icon-name: "pause";
+                                    small: true;
+                                    variant: 1;
+                                    clicked => { root.task-action("pause", t.id); }
+                                }
+                                if t.can_resume : AppButton {
+                                    label: Strings.resume;
+                                    icon-name: "play";
+                                    small: true;
+                                    variant: 0;
+                                    clicked => { root.task-action("resume", t.id); }
+                                }
+                                if t.can_cancel : AppButton {
+                                    label: Strings.cancel;
+                                    small: true;
+                                    variant: 2;
+                                    clicked => { root.task-action("cancel", t.id); }
+                                }
+                                if t.is_completed : AppButton {
+                                    label: Strings.install;
+                                    icon-name: "download";
+                                    small: true;
+                                    variant: 0;
+                                    clicked => { root.task-action("install", t.id); }
+                                }
+                                if t.is_completed : AppButton {
+                                    label: Strings.open_folder;
+                                    icon-name: "folder";
+                                    small: true;
+                                    variant: 1;
+                                    clicked => { root.task-action("open-folder", t.id); }
+                                }
+                                AppButton {
+                                    label: Strings.remove;
+                                    small: true;
+                                    variant: 4;
+                                    clicked => { root.task-action("remove", t.id); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if root.tasks.length == 0 : VerticalLayout {
+                    padding: 60px;
+                    Text {
+                        text: Strings.empty;
+                        font-size: 16px;
+                        color: Theme.muted;
+                        horizontal-alignment: center;
+                    }
+                }
+                Rectangle { height: 16px; }
+            }
+        }
+    }
+}
+
+export component DevProfilePage inherits Rectangle {
+    in-out property <string> login-query: "";
+    in property <string> dev-login: "";
+    in property <string> dev-name: "";
+    in property <string> dev-bio: "";
+    in property <string> dev-stats: "";
+    in property <string> dev-meta: "";
+    in property <string> dev-url: "";
+    in property <image> dev-avatar;
+    in property <bool> has-profile: false;
+    in property <bool> loading: false;
+    in property <[RepoRow]> repos: [];
+
+    callback query-dev(string);
+    callback repo-action(string, string);
+    callback open-url(string);
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+
+        HorizontalLayout {
+            spacing: 10px;
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 42px;
+                AppInput {
+                    width: 100%;
+                    height: 42px;
+                    placeholder: Strings.dev_login_hint;
+                    text <=> root.login-query;
+                    accepted(q) => { root.query-dev(q); }
+                }
+            }
+            AppButton {
+                label: Strings.dev_query;
+                icon-name: "user";
+                compact: true;
+                enabled: !root.loading;
+                clicked => { root.query-dev(root.login-query); }
+            }
+        }
+
+        if root.has-profile : Rectangle {
+            height: 156px;
+            border-radius: Theme.r-lg;
+            background: Theme.card;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            HorizontalLayout {
+                padding-top: 20px; padding-bottom: 20px; padding-left: 24px; padding-right: 24px;
+                spacing: 20px;
+                AvatarBox {
+                    img: root.dev-avatar;
+                    initials: root.dev-login != "" ? root.dev-login : "GH";
+                    box-size: 92px;
+                    circle: true;
+                    y: (parent.height - self.height) / 2;
+                }
+                VerticalLayout {
+                    spacing: 6px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        Text {
+                            text: root.dev-name != "" ? root.dev-name : root.dev-login;
+                            font-size: 21px;
+                            font-weight: 800;
+                            color: Theme.text;
+                        }
+                        Text {
+                            text: "@" + root.dev-login;
+                            font-size: 14px;
+                            color: Theme.muted;
+                            vertical-alignment: center;
+                        }
+                    }
+                    Text {
+                        text: root.dev-bio;
+                        font-size: 13px;
+                        color: Theme.text2;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.dev-stats + (root.dev-meta != "" ? "    ·    " + root.dev-meta : "");
+                        font-size: 12px;
+                        color: Theme.text2;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        AppButton {
+                            label: "GitHub";
+                            icon-name: "external";
+                            small: true;
+                            variant: 2;
+                            clicked => { root.open-url(root.dev-url); }
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.has-profile : Text {
+            text: Strings.dev_repos + " (" + root.repos.length + ")";
+            font-size: 17px;
+            font-weight: 700;
+            color: Theme.text;
+        }
+
+        if !root.has-profile : VerticalLayout {
+            vertical-stretch: 1;
+            padding: 60px;
+            Text {
+                text: Strings.dev_empty;
+                color: Theme.muted;
+                font-size: 14px;
+                horizontal-alignment: center;
+            }
+        }
+
+        if root.has-profile : ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                width: parent.width - 8px;
+                spacing: 10px;
+                for r in root.repos : RepoListCard {
+                    item: r;
+                    repo-action(a, k) => { root.repo-action(a, k); }
+                }
+            }
+        }
+    }
+}
+

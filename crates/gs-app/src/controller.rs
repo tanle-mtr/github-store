@@ -1120,7 +1120,7 @@ impl Controller {
                 };
                 st.translate_status = status.clone();
                 ui.set_detail_translate_status(status.into());
-                ui.set_detail_readme_blocks(rc_model(st.displayed_readme_blocks()));
+                ui.set_detail_readme_blocks(rc_model(crate::markdown::to_slint_md(&st.displayed_readme_blocks())));
             });
 
             if !changelog.is_empty() {
@@ -1132,7 +1132,7 @@ impl Controller {
                     c.ui_run(move |ui, ctrl| {
                         let mut st = ctrl.state_guard();
                         st.changelog_trans_text = cl_res;
-                        ui.set_detail_changelog_blocks(rc_model(st.displayed_changelog_blocks()));
+                        ui.set_detail_changelog_blocks(rc_model(crate::markdown::to_slint_md(&st.displayed_changelog_blocks())));
                     });
                 }
             }
@@ -1312,8 +1312,8 @@ impl Controller {
                         st.readme_show_translated = false;
                     }
                     ui.set_detail_show_translated(st.readme_show_translated);
-                    ui.set_detail_readme_blocks(rc_model(st.displayed_readme_blocks()));
-                    ui.set_detail_changelog_blocks(rc_model(st.displayed_changelog_blocks()));
+                    ui.set_detail_readme_blocks(rc_model(crate::markdown::to_slint_md(&st.displayed_readme_blocks())));
+                    ui.set_detail_changelog_blocks(rc_model(crate::markdown::to_slint_md(&st.displayed_changelog_blocks())));
                 });
             }
             "retranslate" => {

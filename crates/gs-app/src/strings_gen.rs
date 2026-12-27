@@ -1,4 +1,5 @@
 use gs_domain::Language;
+use slint::ComponentHandle;
 use slint::SharedString;
 
 fn s(zh: &str, en: &str, lang: Language) -> SharedString {

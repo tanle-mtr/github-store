@@ -1,19 +1,18 @@
-; GitHub Store — Pure Rust Edition
+﻿; GitHub Store — Pure Rust Edition
 ; Windows NSIS Installer (per-user, no admin elevation required, silent /S supported)
-; Switches working directory to repository root so all File/Icon paths are root-relative.
+; NSIS resolves Icon and File relative paths against this script's directory (installer/windows).
 
 !include "MUI2.nsh"
-!cd "${__FILEDIR__}\..\.."
 
 Unicode true
 !ifndef APPVER
   !define APPVER "1.1.0"
 !endif
 !ifndef APP_EXE
-  !define APP_EXE "target\x86_64-pc-windows-msvc\release\github-store.exe"
+  !define APP_EXE "..\..\target\x86_64-pc-windows-msvc\release\github-store.exe"
 !endif
 !ifndef OUTFILE
-  !define OUTFILE "dist-out\github-store-setup-windows-x86_64.exe"
+  !define OUTFILE "..\..\dist-out\github-store-setup-windows-x86_64.exe"
 !endif
 
 Name "GitHub Store"
@@ -24,8 +23,8 @@ SetCompressor /SOLID lzma
 SetCompressorDictSize 64
 BrandingText "GitHub Store Rust Edition  |  Apache-2.0"
 
-!define MUI_ICON "installer\windows\icon.ico"
-!define MUI_UNICON "installer\windows\icon.ico"
+!define MUI_ICON "icon.ico"
+!define MUI_UNICON "icon.ico"
 !define MUI_ABORTWARNING
 
 !define MUI_FINISHPAGE_RUN "$INSTDIR\github-store.exe"
@@ -47,8 +46,8 @@ Section "Install" SEC01
   SetOverwrite on
 
   File "${APP_EXE}"
-  File /oname=README.md "README.md"
-  File /oname=LICENSE "LICENSE"
+  File /oname=README.md "..\..\README.md"
+  File /oname=LICENSE "..\..\LICENSE"
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
 

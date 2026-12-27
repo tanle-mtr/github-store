@@ -756,7 +756,7 @@ impl Controller {
         self.ui_run(move |ui, ctrl| {
             {
                 let mut st = ctrl.state_guard();
-                st.register_repos(&repos_clone);
+                st.register_repos(&deduped);
                 st.home_topic = deduped;
                 st.home_topic_key = topic_key.clone();
                 let t = topic_title(&topic_key, st.is_zh());

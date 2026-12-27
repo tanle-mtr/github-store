@@ -8,7 +8,6 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use futures::StreamExt;
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 
@@ -154,7 +153,7 @@ impl Controller {
 
     pub async fn check_self_update(&self, manual: bool) {
         {
-            let mut st = self.state_guard();
+            let st = self.state_guard();
             if st.self_update_busy {
                 if manual {
                     self.toast_pair(
@@ -645,6 +644,7 @@ pub fn build_restarter_script(
     extract_dir: &Path,
     app_support_local: &Path,
 ) -> (String, bool) {
+    let _ = app_support_local;
     #[cfg(target_os = "windows")]
     {
         let pkg_s = pkg.to_string_lossy().replace('\\', "\\");

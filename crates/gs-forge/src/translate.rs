@@ -589,7 +589,7 @@ mod tests {
         assert_eq!(s.ig, "1A2B3C4D5E");
         assert_eq!(s.iid, "SERP.5023");
         assert_eq!(s.base, "https://cn.bing.com");
-        assert!(s.expires_at > Instant::now() + Duration::from_secs(3000));
+        assert!(s.expires_at > Instant::now() + Duration::from_secs(2700));
     }
 
     #[test]

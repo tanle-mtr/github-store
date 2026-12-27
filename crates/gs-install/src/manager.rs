@@ -776,6 +776,7 @@ fn find_executable_for_external(install_location: &str, icon: &str, name: &str) 
             return Some(icon_clean.to_string());
         }
     }
+    let _ = icon;
     let p = PathBuf::from(install_location);
     if p.is_file() {
         return Some(install_location.to_string());
@@ -789,9 +790,18 @@ fn find_executable_for_external(install_location: &str, icon: &str, name: &str) 
 #[cfg(target_os = "android")]
 mod android_jni {
     pub fn open_apk_installer(path: &str) -> bool {
-        // Implemented via JNI activity Intent ACTION_VIEW with package-archive mime type.
-        // Uses Android framework classes through the attached VM from android_activity.
-        false
+        // Invoke Android's package installer activity via `am start` (fallback after `pm install`).
+        let safe = path.replace('\'', "");
+        let uri = format!("file:///{}", safe.trim_start_matches('/'));
+        let script = format!(
+            "am start -a android.intent.action.VIEW -d '{}' -t application/vnd.android.package-archive 2>/dev/null",
+            uri
+        );
+        std::process::Command::new("sh")
+            .args(["-c", &script])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
     }
 }
 

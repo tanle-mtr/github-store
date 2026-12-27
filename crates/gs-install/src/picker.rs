@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+#[cfg(not(target_os = "android"))]
 use std::process::Command;
 
 use gs_domain::{DomainError, DomainResult};

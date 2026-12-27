@@ -350,7 +350,7 @@ pub fn scan_system_packages() -> DomainResult<Vec<SystemPackage>> {
     }
     #[cfg(target_os = "android")]
     {
-        Ok(Vec::new())
+        return Ok(Vec::new());
     }
     #[allow(unreachable_code)]
     Ok(Vec::new())

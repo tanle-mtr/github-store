@@ -207,6 +207,7 @@ impl Controller {
             return;
         }
         let key = repo_key_of(repo);
+        let kind = kind.to_string();
         let tags: Vec<String> = gs_domain::utils::discovery::facets(repo);
         self.bg(move |c| async move {
             let _ = c.inner.db.record_activity(&key, kind, &tags, seconds).await;

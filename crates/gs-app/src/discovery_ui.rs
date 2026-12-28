@@ -57,8 +57,15 @@ impl Controller {
     }
 
     async fn profile_interests(&self) -> Vec<(String, f64)> {
-        let st = self.state_guard();
-        if !st.tweaks.privacy_personalization {
+        let (personal, favs, repos) = {
+            let st = self.state_guard();
+            (
+                st.tweaks.privacy_personalization,
+                st.fav_keys.clone(),
+                st.repos_by_key.clone(),
+            )
+        };
+        if !personal {
             return Vec::new();
         }
         let Ok(events) = self.inner.db.recent_activity(500).await else {
@@ -73,11 +80,7 @@ impl Controller {
         let Ok(rules) = self.inner.db.ai_rules().await else {
             return Vec::new();
         };
-        let favs = st.fav_keys.clone();
         let liked = HashSet::new();
-        let repos = st.repos_by_key.clone();
-        let personal = st.tweaks.privacy_personalization;
-        drop(st);
         let evidence = interest_evidence_with_repos(
             &events,
             &repos,
@@ -604,9 +607,7 @@ impl Controller {
         let Ok(events) = self.inner.db.recent_activity(100).await else {
             return;
         };
-        let st = self.state_guard();
-        let repos = st.repos_by_key.clone();
-        drop(st);
+        let repos = self.state_guard().repos_by_key.clone();
         let mut summary: HashMap<String, serde_json::Value> = HashMap::new();
         for ev in events.iter().rev().take(100) {
             let tag = repos

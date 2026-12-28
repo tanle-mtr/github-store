@@ -200,12 +200,13 @@ impl Database {
 
     pub async fn save_custom_board(&self, id: &str, rule: &CustomBoardRule) -> DomainResult<()> {
         let id = id.to_string();
+        let name = rule.name.clone();
         let json = serde_json::to_string(rule).map_err(to_err)?;
         self.exec(move |c| {
             c.execute(
                 "INSERT INTO custom_boards (id, name, rule_json, created_ms) VALUES (?1,?2,?3,?4)
                  ON CONFLICT(id) DO UPDATE SET name=excluded.name, rule_json=excluded.rule_json",
-                params![id, rule.name, json, Utc::now().timestamp_millis()],
+                params![id, name, json, Utc::now().timestamp_millis()],
             )?;
             Ok(())
         })

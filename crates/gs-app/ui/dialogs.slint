@@ -631,10 +631,12 @@ export component BoardDialog inherits Rectangle {
     callback save();
 
     Rectangle {
-        background: Theme.scrim;
+        background: Theme.overlay;
         TouchArea { clicked => { root.close(); } }
     }
     Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
         width: min(520px, parent.width - 40px);
         height: min(620px, parent.height - 40px);
         border-radius: Theme.r-lg;
@@ -685,10 +687,12 @@ export component GuideDialog inherits Rectangle {
     callback close();
 
     Rectangle {
-        background: Theme.scrim;
+        background: Theme.overlay;
         TouchArea { clicked => { root.close(); } }
     }
     Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
         width: min(520px, parent.width - 40px);
         border-radius: Theme.r-lg;
         background: Theme.card;

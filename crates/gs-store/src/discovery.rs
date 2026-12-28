@@ -272,10 +272,10 @@ mod tests {
             .unwrap();
         assert_eq!(db.recent_activity(10).await.unwrap().len(), 1);
         db.add_pinned_tag("cli").await.unwrap();
-        assert_eq!(db.pinned_tags().await, Ok(vec!["cli".into()]));
+        assert_eq!(db.pinned_tags().await.unwrap(), vec!["cli".into()]);
         db.remove_interest("cli").await.unwrap();
         assert!(db.pinned_tags().await.unwrap().is_empty());
-        assert_eq!(db.removed_interests().await, Ok(vec!["cli".into()]));
+        assert_eq!(db.removed_interests().await.unwrap(), vec!["cli".into()]);
 
         let board = CustomBoardRule {
             name: "Rust CLI".into(),
@@ -303,7 +303,7 @@ mod tests {
         db.clear_personal_data().await.unwrap();
         assert!(db.recent_activity(10).await.unwrap().is_empty());
         assert!(db.list_custom_boards().await.unwrap().is_empty());
-        assert_eq!(db.ai_tokens_today().await, Ok(0));
+        assert_eq!(db.ai_tokens_today().await.unwrap(), 0);
         let _ = std::fs::remove_file(&path);
     }
 }

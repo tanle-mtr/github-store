@@ -613,33 +613,13 @@ mod tests {
         let cli = out.iter().find(|e| e.tag == "cli").unwrap();
         assert!(cli.score > 0.0);
         assert_eq!(cli.projects.len(), 2);
-        // 7-day-old identical read scores exactly half of a fresh read (half-life = 7d).
-        let fresh_only = interest_evidence_with_repos(
-            &events[..1],
-            &repos,
-            &[],
-            &HashSet::new(),
-            &HashSet::new(),
-            &[],
-            &HashMap::new(),
-            now,
-            true,
-        );
-        let old_only = interest_evidence_with_repos(
-            &events[1..],
-            &repos,
-            &[],
-            &HashSet::new(),
-            &HashSet::new(),
-            &[],
-            &HashMap::new(),
-            now,
-            true,
-        );
-        let sf = fresh_only.iter().find(|e| e.tag == "cli").unwrap().score;
-        let so = old_only.iter().find(|e| e.tag == "cli").unwrap().score;
+        // A 7-day-old explicit tag event scores exactly half of a fresh one (half-life = 7d).
+        let fresh_tag = interest_evidence(&[ev("tag", "", 0, 0, "cli")], &[], &[], now, true);
+        let old_tag = interest_evidence(&[ev("tag", "", 7, 0, "cli")], &[], &[], now, true);
+        let sf = fresh_tag[0].score;
+        let so = old_tag[0].score;
         assert!(
-            (so - sf * 0.5).abs() < 0.01,
+            (so - sf * 0.5).abs() < 0.001,
             "half-life mismatch: {so} vs {}",
             sf * 0.5
         );

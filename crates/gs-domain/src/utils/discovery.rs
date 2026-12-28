@@ -610,10 +610,39 @@ mod tests {
             now,
             true,
         );
-        let rust = out.iter().find(|e| e.tag == "rust").unwrap();
-        assert!(rust.score > 0.0);
         let cli = out.iter().find(|e| e.tag == "cli").unwrap();
-        assert!(cli.projects.len() == 2);
+        assert!(cli.score > 0.0);
+        assert_eq!(cli.projects.len(), 2);
+        // 7-day-old identical read scores exactly half of a fresh read (half-life = 7d).
+        let fresh_only = interest_evidence_with_repos(
+            &events[..1],
+            &repos,
+            &[],
+            &HashSet::new(),
+            &HashSet::new(),
+            &[],
+            &HashMap::new(),
+            now,
+            true,
+        );
+        let old_only = interest_evidence_with_repos(
+            &events[1..],
+            &repos,
+            &[],
+            &HashSet::new(),
+            &HashSet::new(),
+            &[],
+            &HashMap::new(),
+            now,
+            true,
+        );
+        let sf = fresh_only.iter().find(|e| e.tag == "cli").unwrap().score;
+        let so = old_only.iter().find(|e| e.tag == "cli").unwrap().score;
+        assert!(
+            (so - sf * 0.5).abs() < 0.01,
+            "half-life mismatch: {so} vs {}",
+            sf * 0.5
+        );
         let disabled = interest_evidence_with_repos(
             &events,
             &repos,

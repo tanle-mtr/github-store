@@ -26,6 +26,7 @@
 
     <div class="nav-group">核心功能</div>
     <a class="nav-link" href="#discover" data-nav="discover"><span class="ico">◈</span>发现页与智能匹配</a>
+    <a class="nav-link" href="#ai-discover" data-nav="ai-discover"><span class="ico">✧</span>AI 探索与兴趣画像</a>
     <a class="nav-link" href="#translate" data-nav="translate"><span class="ico">文</span>详情自动翻译</a>
     <a class="nav-link" href="#autoupdate" data-nav="autoupdate"><span class="ico">↻</span>应用内自动更新</a>
     <a class="nav-link" href="#auth" data-nav="auth"><span class="ico">⚿</span>授权、安全与隐私</a>
@@ -202,6 +203,27 @@
       </section>
 
       <!-- ============ TRANSLATE ============ -->
+      <section class="doc-section" id="ai-discover">
+        <div class="eyebrow">v1.2.0 · AI DISCOVERY</div>
+        <h2>AI 探索、自定义标签与本机兴趣画像</h2>
+        <p>借鉴开源项目 <a href="https://github.com/bigww41/xiaogit" target="_blank" rel="noopener">小Git书 · RED.git</a>（MIT）的发现体验，用纯 Rust 与本机 SQLite 完整重制。所有行为数据仅保存在本机，隐私开关即时生效。</p>
+
+        <div class="cards">
+          <div class="card"><h3>✧ AI 探索</h3><p>在发现页输入「找一款能离线用的笔记工具」：先提取英文搜索词，再拉取候选仓库，最后让模型挑出最合适的 ≤10 个项目并生成推荐标题。</p></div>
+          <div class="card"><h3>＋ 自定义标签</h3><p>点「＋ 新建标签」用自然语言描述需求，AI 自动产出关键词、语言、天数、最低 Star 与加权词规则；也可手工编辑，规则保存在本机 SQLite。</p></div>
+          <div class="card"><h3>◈ 兴趣画像</h3><p>基于收藏、≥10 秒深度阅读、访问仓库与主动标签，以 7 天半衰期计算权重；至少 2 个同主题项目或显式收藏才建立画像，按亲和度 + 人气 + 探索加权排序。</p></div>
+          <div class="card"><h3>⌘ AI 解读 & Agent 分享</h3><p>详情页一键生成项目定位与亮点；「分享给 Agent」会复制仓库地址与安装验证提示词，可直接交给 WorkBuddy / Claude Code 等执行。</p></div>
+        </div>
+
+        <h3>模型与隐私</h3>
+        <ul>
+          <li>默认连接 <code>https://api.deepseek.com</code>（<code>deepseek-flash</code>），兼容任意 OpenAI <code>/chat/completions</code> 接口；每日 Token 预算与自动分析间隔可自定义。</li>
+          <li>API Key 经 <strong>AES-256-GCM</strong> 加密保存在本机保险柜，不以明文写入设置或界面文件；请求只发往你配置的端点。</li>
+          <li>「设置 → 隐私与数据」可独立控制<strong>个性化推荐 / 记录浏览行为 / 自动 AI 行为分析</strong>；关闭记录后停止新增行为采集，支持一键清除全部个人数据，主动收藏与已安装应用不受影响。</li>
+          <li>自动 AI 分析默认关闭；开启后仅在标签维度汇总互动次数，不上传原始浏览日志，网络异常时自动降级本地排序。</li>
+        </ul>
+      </section>
+
       <section class="doc-section" id="translate">
         <div class="section-kicker">AUTO TRANSLATION</div>
         <h1>详情自动翻译</h1>

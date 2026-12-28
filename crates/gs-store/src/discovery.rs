@@ -272,10 +272,13 @@ mod tests {
             .unwrap();
         assert_eq!(db.recent_activity(10).await.unwrap().len(), 1);
         db.add_pinned_tag("cli").await.unwrap();
-        assert_eq!(db.pinned_tags().await.unwrap(), vec!["cli".into()]);
+        assert_eq!(db.pinned_tags().await.unwrap(), vec!["cli".to_string()]);
         db.remove_interest("cli").await.unwrap();
         assert!(db.pinned_tags().await.unwrap().is_empty());
-        assert_eq!(db.removed_interests().await.unwrap(), vec!["cli".into()]);
+        assert_eq!(
+            db.removed_interests().await.unwrap(),
+            vec!["cli".to_string()]
+        );
 
         let board = CustomBoardRule {
             name: "Rust CLI".into(),

@@ -29,20 +29,20 @@ impl Controller {
     }
 
     async fn ai_cfg(&self) -> AiConfig {
-        let st = self.state_guard();
-        let t = &st.tweaks;
         let used = self.inner.db.ai_tokens_today().await.unwrap_or(0);
+        let t = self.state_guard().tweaks.clone();
+        let key = self
+            .inner
+            .secrets
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .ai_api_key
+            .clone()
+            .unwrap_or_default();
         AiConfig {
-            base_url: t.ai_base_url.clone(),
-            model: t.ai_model.clone(),
-            api_key: self
-                .inner
-                .secrets
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .ai_api_key
-                .clone()
-                .unwrap_or_default(),
+            base_url: t.ai_base_url,
+            model: t.ai_model,
+            api_key: key,
             daily_budget: t.ai_daily_budget,
             tokens_used_today: used,
             interests: Vec::new(),
@@ -117,14 +117,23 @@ impl Controller {
     }
 
     pub fn push_discovery_settings(&self, t: &Tweaks) {
+        let (personal, record, auto_ai, base, model, budget, interval) = (
+            t.privacy_personalization,
+            t.privacy_record_activity,
+            t.privacy_auto_ai,
+            t.ai_base_url.clone(),
+            t.ai_model.clone(),
+            t.ai_daily_budget.to_string(),
+            t.ai_auto_interval.to_string(),
+        );
         self.ui_run(move |ui, _| {
-            ui.set_privacy_personalization(t.privacy_personalization);
-            ui.set_privacy_record(t.privacy_record_activity);
-            ui.set_privacy_auto_ai(t.privacy_auto_ai);
-            ui.set_ai_base_url(t.ai_base_url.clone().into());
-            ui.set_ai_model(t.ai_model.clone().into());
-            ui.set_ai_budget_input(t.ai_daily_budget.to_string().into());
-            ui.set_ai_interval_input(t.ai_auto_interval.to_string().into());
+            ui.set_privacy_personalization(personal);
+            ui.set_privacy_record(record);
+            ui.set_privacy_auto_ai(auto_ai);
+            ui.set_ai_base_url(base.into());
+            ui.set_ai_model(model.into());
+            ui.set_ai_budget_input(budget.into());
+            ui.set_ai_interval_input(interval.into());
         });
     }
 
@@ -198,10 +207,13 @@ impl Controller {
         let tags: Vec<String> = gs_domain::utils::discovery::facets(repo);
         self.bg(move |c| async move {
             let _ = c.inner.db.record_activity(&key, kind, &tags, seconds).await;
-            let st = c.state_guard();
-            let auto = st.tweaks.privacy_auto_ai && st.tweaks.privacy_personalization;
-            let interval = st.tweaks.ai_auto_interval.max(1);
-            drop(st);
+            let (auto, interval) = {
+                let t = &c.state_guard().tweaks;
+                (
+                    t.privacy_auto_ai && t.privacy_personalization,
+                    t.ai_auto_interval.max(1),
+                )
+            };
             if auto {
                 let n = c
                     .inner
@@ -249,13 +261,13 @@ impl Controller {
             let rank = |items: Vec<RepoSummary>| {
                 sort_projects(items, w, &interests, 0, &history, &[], &[], &hidden)
             };
-            let rows1 = c.repo_rows(&rank(trending));
-            let rows2 = c.repo_rows(&rank(new_rel));
-            let rows3 = c.repo_rows(&rank(popular));
-            c.ui_run(move |ui, _| {
-                ui.set_home_trending(rc_model(rows1));
-                ui.set_home_new_releases(rc_model(rows2));
-                ui.set_home_popular(rc_model(rows3));
+            let r1 = rank(trending);
+            let r2 = rank(new_rel);
+            let r3 = rank(popular);
+            c.ui_run(move |ui, ctrl| {
+                ui.set_home_trending(rc_model(ctrl.repo_rows(&r1)));
+                ui.set_home_new_releases(rc_model(ctrl.repo_rows(&r2)));
+                ui.set_home_popular(rc_model(ctrl.repo_rows(&r3)));
             });
         });
     }
@@ -438,10 +450,9 @@ impl Controller {
                     titles.push(p.title);
                 }
             }
-            let rows = c.repo_rows(&repos);
             let status = format!("{} · {} → {}", keywords, found.len(), repos.len());
-            c.ui_run(move |ui, _| {
-                ui.set_home_ai_results(rc_model(rows));
+            c.ui_run(move |ui, ctrl| {
+                ui.set_home_ai_results(rc_model(ctrl.repo_rows(&repos)));
                 ui.set_home_ai_titles(str_model(titles));
                 ui.set_home_ai_status(status.into());
                 ui.set_home_ai_busy(false);
@@ -550,10 +561,9 @@ impl Controller {
                 .await
                 .unwrap_or((Vec::new(), false, 0));
             let ranked = rule.rank(found);
-            let rows = c.repo_rows(&ranked);
-            c.ui_run(move |ui, _| {
+            c.ui_run(move |ui, ctrl| {
                 ui.set_home_topic_title(rule.name.clone().into());
-                ui.set_home_topic_repos(rc_model(rows));
+                ui.set_home_topic_repos(rc_model(ctrl.repo_rows(&ranked)));
                 ui.set_page(0);
             });
         });
@@ -609,7 +619,9 @@ impl Controller {
                 .or_insert_with(|| serde_json::json!({}))
                 .as_object_mut()
                 .unwrap();
-            *counts.entry(ev.event_type.clone()).or_insert(0) += 1;
+            let k = ev.event_type.clone();
+            let next = counts.get(&k).and_then(|v| v.as_u64()).unwrap_or(0) + 1;
+            counts.insert(k, serde_json::json!(next));
         }
         if summary.is_empty() {
             if manual {

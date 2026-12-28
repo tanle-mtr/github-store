@@ -1,4 +1,4 @@
-﻿﻿; GitHub Store — Pure Rust Edition
+﻿; GitHub Store — Pure Rust Edition
 ; Windows NSIS Installer (per-user, no admin elevation required, silent /S supported)
 ; NSIS resolves Icon and File relative paths against this script's directory (installer/windows).
 

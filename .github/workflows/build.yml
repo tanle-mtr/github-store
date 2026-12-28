@@ -131,7 +131,9 @@ jobs:
           }
           Write-Output "Using NSIS: $makensis"
           $outAbs = Join-Path (Resolve-Path "dist-out").Path "github-store-setup-windows-x86_64.exe"
-          & $makensis /V3 "/DAPPVER=1.1.1" "/DOUTFILE=$outAbs" "installer\windows\github-store.nsi"
+          $appVer = if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+)') { $Matches[1] } else { (Select-String -Path "Cargo.toml" -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value }
+          Write-Output "NSIS APPVER: $appVer"
+          & $makensis /V3 "/DAPPVER=$appVer" "/DOUTFILE=$outAbs" "installer\windows\github-store.nsi"
           if ($LASTEXITCODE -ne 0) { throw "makensis failed with exit code $LASTEXITCODE" }
           if (-not (Test-Path "dist-out/github-store-setup-windows-x86_64.exe")) { throw "Setup installer output missing" }
 

@@ -659,8 +659,10 @@ pub fn attach_all_callbacks(ui: &AppWindow, c: &Controller) {
 
     {
         let cc = c.clone();
-        ui.on_details_action(move |action, val| {
-            cc.handle_details_action(action.as_str(), val.as_str());
+        ui.on_details_action(move |action, val| match action.as_str() {
+            "ai-explain" => cc.handle_ai_explain(val.to_string()),
+            "share-agent" => cc.handle_share_agent(val.to_string()),
+            _ => cc.handle_details_action(action.as_str(), val.as_str()),
         });
     }
 
@@ -687,6 +689,51 @@ pub fn attach_all_callbacks(ui: &AppWindow, c: &Controller) {
                 });
             }
         });
+    }
+
+    // ---------------- xiaogit-inspired discovery ----------------
+    {
+        let cc = c.clone();
+        ui.on_ai_explore(move |t| cc.handle_ai_explore(t.to_string()));
+    }
+    {
+        let cc = c.clone();
+        ui.on_ai_clear(move || cc.handle_ai_clear());
+    }
+    {
+        let cc = c.clone();
+        ui.on_select_board(move |id| cc.handle_select_board(id.to_string()));
+    }
+    {
+        let cc = c.clone();
+        ui.on_delete_board(move |id| cc.handle_delete_board(id.to_string()));
+    }
+    {
+        let cc = c.clone();
+        ui.on_interest_action(move |a, t| cc.handle_interest_action(a.as_str(), t.as_str()));
+    }
+    {
+        let cc = c.clone();
+        ui.on_board_generate(move |t| cc.handle_board_generate(t.to_string()));
+    }
+    {
+        let w = ui.as_weak();
+        let cc = c.clone();
+        ui.on_board_save(move || {
+            if let Some(ui) = w.upgrade() {
+                let name = ui.get_board_name_input().to_string();
+                let query = ui.get_board_query_input().to_string();
+                let lang = ui.get_board_lang_input().to_string();
+                let stars = ui.get_board_stars_input().to_string();
+                let days = ui.get_board_days_input().to_string();
+                let boost = ui.get_board_boost_input().to_string();
+                cc.handle_board_save(name, query, lang, stars, days, boost);
+            }
+        });
+    }
+    {
+        let cc = c.clone();
+        ui.on_guide_next(move || cc.guide_next());
     }
 
     // ---------------- Dialogs & Auth ----------------
@@ -791,6 +838,14 @@ fn settings_snapshot(ui: &AppWindow) -> SettingsSnapshot {
         auto_translate: ui.get_settings_auto_translate(),
         libre_url: ui.get_settings_libre_url().to_string(),
         my_email: ui.get_settings_my_email().to_string(),
+        privacy_personalization: ui.get_privacy_personalization(),
+        privacy_record: ui.get_privacy_record(),
+        privacy_auto_ai: ui.get_privacy_auto_ai(),
+        ai_base_url: ui.get_ai_base_url().to_string(),
+        ai_model: ui.get_ai_model().to_string(),
+        ai_api_key: ui.get_ai_api_key().to_string(),
+        ai_budget: ui.get_ai_budget_input().to_string(),
+        ai_interval: ui.get_ai_interval_input().to_string(),
     }
 }
 

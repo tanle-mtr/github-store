@@ -332,13 +332,116 @@ pub fn apply_strings(ui: &crate::AppWindow, lang: Language) {
     g.set_retranslate(s("翻译 / 重翻", "Translate / Retry", lang));
     g.set_view_original(s("查看原文", "View original", lang));
     g.set_view_translated(s("查看译文", "View translation", lang));
-    g.set_app_update_title(s("应用内自动更新", "In-app auto update", lang));
-    g.set_self_update_desc(s("启动时自动检查本软件新版本；发现新版本后一键从 GitHub 下载（支持镜像加速与 SHA-256 校验）并自动安装重启。", "Automatically checks for new versions of this app on startup. One-click mirrored download with SHA-256 verification, auto install and restart.", lang));
-    g.set_check_app_update(s("检查应用更新", "Check app update", lang));
-    g.set_update_now(s("下载并立即更新", "Download & update", lang));
+    g.set_app_update_title(s("应用内自动更新", "App updates", lang));
+    g.set_self_update_desc(s("启动时自动检查本软件新版本；发现新版本后一键从 GitHub 下载（支持镜像加速与 SHA-256 校验）并自动安装重启。", "Check for newer releases and install them in-app with mirror acceleration and SHA-256 verification.", lang));
+    g.set_check_app_update(s("检查应用更新", "Check for updates", lang));
+    g.set_update_now(s("下载并立即更新", "Download & update now", lang));
     g.set_install_and_restart(s("立即安装并重启", "Install & restart", lang));
-    g.set_later_remind(s("稍后提醒", "Later", lang));
-    g.set_ignore_version(s("忽略此版本", "Skip version", lang));
-    g.set_view_release_page(s("查看 Release 详情", "Release notes", lang));
-    g.set_self_update_hint(s("发现适用于你当前系统的新版本安装包（支持镜像加速下载与 SHA-256 完整性校验）：", "A new release matching your OS and CPU is available (mirrored download + SHA-256 verification):", lang));
+    g.set_later_remind(s("稍后提醒", "Remind me later", lang));
+    g.set_ignore_version(s("忽略此版本", "Ignore this version", lang));
+    g.set_view_release_page(s("查看 Release 详情", "View release page", lang));
+    g.set_self_update_hint(s(
+        "发现适用于你当前系统的新版本安装包（支持镜像加速下载与 SHA-256 完整性校验）：",
+        "Found an installer for your OS (mirror accelerated, SHA-256 verified):",
+        lang,
+    ));
+    g.set_ai_explore_title(s("AI 探索", "AI Explore", lang));
+    g.set_ai_explore_hint(s(
+        "用一句话描述你想找的开源软件…",
+        "Describe the open-source app you are looking for…",
+        lang,
+    ));
+    g.set_ai_explore_btn(s("AI 探索", "AI Explore", lang));
+    g.set_ai_explore_busy(s("分析中…", "Analyzing…", lang));
+    g.set_ai_result_title(s("AI 推荐结果", "AI Picks", lang));
+    g.set_ai_clear(s("收起", "Dismiss", lang));
+    g.set_custom_board_title(s("自定义标签", "Custom tags", lang));
+    g.set_custom_board_new(s("新建标签", "New tag", lang));
+    g.set_custom_board_del(s("删除", "Delete", lang));
+    g.set_interest_title(s("兴趣画像", "Interest profile", lang));
+    g.set_interest_empty(s(
+        "还没有足够兴趣数据，浏览或收藏项目后自动生成",
+        "Browse or favourite projects to build your local interest profile",
+        lang,
+    ));
+    g.set_interest_remove(s("移除", "Remove", lang));
+    g.set_privacy_title(s("隐私与数据", "Privacy & Data", lang));
+    g.set_privacy_personalization(s("个性化推荐", "Personalised recommendations", lang));
+    g.set_privacy_record(s("记录浏览行为", "Record browsing activity", lang));
+    g.set_privacy_auto_ai(s(
+        "自动 AI 行为分析",
+        "Automatic AI activity analysis",
+        lang,
+    ));
+    g.set_privacy_hint(s("所有数据仅保存在本机 SQLite。关闭记录后停止新增行为采集；关闭个性化后不再按兴趣排序。自动 AI 分析需同时开启前两项，汇总标签发送所选模型。", "All data stays in local SQLite. Turning recording off stops new activity capture; turning personalisation off stops interest-based ranking. Auto AI analysis requires both switches enabled and sends only tag counts to your chosen model.", lang));
+    g.set_privacy_clear_data(s("清除全部个人数据", "Clear all personal data", lang));
+    g.set_privacy_onboarding(s("重看新手引导", "Replay onboarding", lang));
+    g.set_ai_settings_title(s("AI 与智能推荐", "AI & Smart Recommendations", lang));
+    g.set_ai_base_url(s(
+        "接口地址（OpenAI 兼容）",
+        "Endpoint (OpenAI compatible)",
+        lang,
+    ));
+    g.set_ai_model(s("模型名称", "Model name", lang));
+    g.set_ai_api_key(s(
+        "API Key（加密保存在本机）",
+        "API Key (encrypted locally)",
+        lang,
+    ));
+    g.set_ai_budget(s("每日 Token 预算", "Daily token budget", lang));
+    g.set_ai_interval(s(
+        "每 N 次互动分析一次",
+        "Analyse every N interactions",
+        lang,
+    ));
+    g.set_ai_test(s("保存并测试连接", "Save & test connection", lang));
+    g.set_ai_analyze(s("立即分析兴趣", "Analyse interests now", lang));
+    g.set_ai_export_script(s("导出推荐脚本", "Export recommendation script", lang));
+    g.set_ai_settings_hint(s("默认 DeepSeek，可填任意 OpenAI 兼容接口；手动 AI 探索与解读始终可用，密钥不随界面保存明文。", "Defaults to DeepSeek; any OpenAI-compatible endpoint works. Manual AI Explore and Explain are always available. Keys are stored encrypted, never in plaintext UI files.", lang));
+    g.set_ai_status(s("AI 状态", "AI status", lang));
+    g.set_board_dialog_title(s("新建自定义标签", "New custom tag", lang));
+    g.set_board_desc_label(s(
+        "用自然语言描述筛选需求",
+        "Describe what you want in plain language",
+        lang,
+    ));
+    g.set_board_desc_hint(s(
+        "例如：适合离线使用的 Markdown 笔记工具，Rust 编写，Star 500 以上",
+        "e.g. Offline Markdown notes written in Rust with 500+ stars",
+        lang,
+    ));
+    g.set_board_ai_generate(s("AI 生成规则", "Generate with AI", lang));
+    g.set_board_name(s("标签名称", "Tag name", lang));
+    g.set_board_query(s("搜索关键词", "Search keywords", lang));
+    g.set_board_lang(s("语言", "Language", lang));
+    g.set_board_stars(s("最低 Star", "Min stars", lang));
+    g.set_board_days(s("最近天数（0 不限）", "Recent days (0 = any)", lang));
+    g.set_board_boost(s(
+        "加权词（逗号分隔）",
+        "Boost words (comma separated)",
+        lang,
+    ));
+    g.set_board_save(s("保存标签", "Save tag", lang));
+    g.set_board_gen_busy(s("生成中…", "Generating…", lang));
+    g.set_guide_title(s("欢迎使用 GitHub Store", "Welcome to GitHub Store", lang));
+    g.set_guide_1(s("发现页默认只推荐适配你当前系统的软件，点「换一批」获取下一批精选。", "Discover defaults to apps with installers for your OS. Tap Refresh for a fresh curated batch.", lang));
+    g.set_guide_2(s(
+        "用「AI 探索」一句话描述需求，或点「＋」创建自定义标签与热榜。",
+        "Use AI Explore to describe what you need, or tap + to create a custom tag / leaderboard.",
+        lang,
+    ));
+    g.set_guide_3(s("详情页自动翻译 README 为系统语言，支持按平台智能匹配安装包与 256 线程加速下载。", "Details auto-translate READMEs into your system language, with smart asset matching and up to 256-thread downloads.", lang));
+    g.set_guide_4(s("在「设置」里可随时调整隐私开关、AI 模型与自动更新；首次安装后即可应用内一键升级。", "Configure privacy switches, AI models and automatic updates in Tweaks. Once installed, future updates happen in-app.", lang));
+    g.set_guide_next(s("下一步", "Next", lang));
+    g.set_guide_skip(s("跳过", "Skip", lang));
+    g.set_guide_done(s("开始使用", "Get started", lang));
+    g.set_ai_explain(s("AI 解读", "AI Explain", lang));
+    g.set_ai_explain_title(s("AI 项目解读", "AI project overview", lang));
+    g.set_ai_explain_busy(s("解读中…", "Explaining…", lang));
+    g.set_share_agent(s("分享给 Agent", "Share to Agent", lang));
+    g.set_share_agent_copied(s(
+        "已复制仓库地址与 Agent 安装提示词",
+        "Copied repo URL and Agent install prompt",
+        lang,
+    ));
 }

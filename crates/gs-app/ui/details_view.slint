@@ -173,6 +173,8 @@ export component DetailsView inherits Rectangle {
     in property <string> review-status: "";
     in property <bool> reviews-has-more: false;
     in property <bool> reviews-loading: false;
+    in property <string> ai-explain-text: "";
+    in property <bool> ai-explain-busy: false;
 
     callback back();
     callback repo-action(string, string);
@@ -200,6 +202,8 @@ export component DetailsView inherits Rectangle {
                     AppButton { label: root.repo.is_fav ? Strings.unfavourite : Strings.favourite; icon-name: root.repo.is_fav ? "heart-fill" : "heart"; small: true; variant: root.repo.is_fav ? 1 : 2; clicked => { root.repo-action("fav", root.repo.key); } }
                     AppButton { label: Strings.copy_link; icon-name: "copy"; small: true; variant: 2; clicked => { root.repo-action("copy-link", root.repo.key); } }
                     AppButton { label: Strings.visit_repo; icon-name: "external"; small: true; variant: 1; clicked => { root.repo-action("visit", root.repo.key); } }
+                    AppButton { label: root.ai-explain-busy ? Strings.ai_explain_busy : Strings.ai_explain; icon-name: "sparkles"; small: true; variant: 2; enabled: !root.ai-explain-busy; clicked => { root.details-action("ai-explain", root.repo.key); } }
+                    AppButton { label: Strings.share_agent; icon-name: "link"; small: true; variant: 2; clicked => { root.details-action("share-agent", root.repo.key); } }
                 }
             }
         }
@@ -210,6 +214,19 @@ export component DetailsView inherits Rectangle {
                 width: parent.width - 8px;
                 padding-top: 22px; padding-bottom: 22px; padding-left: 24px; padding-right: 24px;
                 spacing: 16px;
+
+                if root.ai-explain-text != "" : Rectangle {
+                    border-radius: Theme.r-lg;
+                    background: Theme.primary-soft;
+                    border-width: 1px;
+                    border-color: Theme.primary;
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 6px;
+                        Text { text: Strings.ai_explain_title; font-size: 13px; font-weight: 700; color: Theme.on-primary-soft; }
+                        Text { text: root.ai-explain-text; font-size: 12.5px; color: Theme.on-primary-soft; wrap: word-wrap; }
+                    }
+                }
 
                 Rectangle {
                     border-radius: Theme.r-lg;

@@ -1,4 +1,4 @@
-﻿; GitHub Store — Pure Rust Edition
+﻿﻿; GitHub Store — Pure Rust Edition
 ; Windows NSIS Installer (per-user, no admin elevation required, silent /S supported)
 ; NSIS resolves Icon and File relative paths against this script's directory (installer/windows).
 
@@ -6,7 +6,7 @@
 
 Unicode true
 !ifndef APPVER
-  !define APPVER "1.1.1"
+  !define APPVER "1.2.0"
 !endif
 !ifndef APP_EXE
   !define APP_EXE "..\..\target\x86_64-pc-windows-msvc\release\github-store.exe"

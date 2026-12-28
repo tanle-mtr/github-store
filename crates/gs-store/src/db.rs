@@ -117,6 +117,48 @@ impl Database {
                 created_at INTEGER NOT NULL,
                 PRIMARY KEY (cache_key, target_lang)
             );
+
+            CREATE TABLE IF NOT EXISTS activity_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                repo_key TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                tags_json TEXT NOT NULL,
+                seconds INTEGER NOT NULL DEFAULT 0,
+                at_ms INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_activity_at ON activity_events(at_ms);
+
+            CREATE TABLE IF NOT EXISTS pinned_tags (
+                tag TEXT PRIMARY KEY,
+                at_ms INTEGER NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS removed_interests (
+                tag TEXT PRIMARY KEY,
+                at_ms INTEGER NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS custom_boards (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                rule_json TEXT NOT NULL,
+                created_ms INTEGER NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS ai_rules (
+                tag TEXT PRIMARY KEY,
+                weight REAL NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS ai_usage (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                day TEXT NOT NULL,
+                task TEXT NOT NULL,
+                model TEXT NOT NULL,
+                tokens INTEGER NOT NULL,
+                at_ms INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_ai_usage_day ON ai_usage(day);
             ",
         )
         .map_err(to_db_err)?;
@@ -127,7 +169,7 @@ impl Database {
         })
     }
 
-    async fn exec<F, T>(&self, f: F) -> DomainResult<T>
+    pub(crate) async fn exec<F, T>(&self, f: F) -> DomainResult<T>
     where
         F: FnOnce(&Connection) -> rusqlite::Result<T> + Send + 'static,
         T: Send + 'static,

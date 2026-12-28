@@ -12,6 +12,9 @@ pub struct SecretsData {
     pub github_token: Option<String>,
     pub github_login: Option<String>,
     pub host_tokens: Vec<HostToken>,
+    /// DeepSeek-compatible API key (encrypted at rest in the AES-256-GCM vault).
+    #[serde(default)]
+    pub ai_api_key: Option<String>,
 }
 
 /// AES-256-GCM encrypted local credentials vault (mirrors upstream `KSafe` AES-256-GCM storage).
@@ -115,6 +118,7 @@ mod tests {
             github_token: Some("ghp_test_secret_123".into()),
             github_login: Some("tanle".into()),
             host_tokens: vec![],
+            ai_api_key: Some("sk_test_ai_secret_789".into()),
         };
         data.host_tokens.push(HostToken {
             host: "codeberg.org".into(),
@@ -128,9 +132,11 @@ mod tests {
         let raw_str = String::from_utf8_lossy(&raw);
         assert!(!raw_str.contains("ghp_test_secret_123"));
         assert!(!raw_str.contains("cb_token_456"));
+        assert!(!raw_str.contains("sk_test_ai_secret_789"));
 
         let loaded = vault.load();
         assert_eq!(loaded.github_token.as_deref(), Some("ghp_test_secret_123"));
+        assert_eq!(loaded.ai_api_key.as_deref(), Some("sk_test_ai_secret_789"));
         assert_eq!(loaded.host_tokens.len(), 1);
         assert_eq!(loaded.host_tokens[0].token, "cb_token_456");
         let _ = std::fs::remove_dir_all(&dir);

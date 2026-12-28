@@ -3,6 +3,7 @@ slint::include_modules!();
 pub mod app_state;
 pub mod callbacks;
 pub mod controller;
+pub mod discovery_ui;
 pub mod format;
 pub mod images;
 pub mod markdown;
@@ -248,6 +249,7 @@ fn run_gui(rt: Arc<tokio::runtime::Runtime>, is_android: bool) {
     ));
 
     let installer = Arc::new(InstallManager::new(db.clone()));
+    let ai = Arc::new(gs_forge::AiService::new(http.clone()));
 
     let ctrl = Controller::new(
         &ui,
@@ -262,6 +264,7 @@ fn run_gui(rt: Arc<tokio::runtime::Runtime>, is_android: bool) {
         mirrors,
         downloads.clone(),
         installer,
+        ai,
         tweaks,
         secrets,
     );
@@ -280,6 +283,7 @@ fn run_gui(rt: Arc<tokio::runtime::Runtime>, is_android: bool) {
 
     callbacks::attach_all_callbacks(&ui, &ctrl);
     ctrl.init_loads();
+    ctrl.init_discovery();
 
     // Download progress bridge (coalesced updates every 350ms, only when changed)
     {

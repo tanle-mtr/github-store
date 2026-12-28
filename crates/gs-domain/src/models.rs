@@ -762,6 +762,14 @@ pub struct Tweaks {
     pub mymemory_email: String,
     pub auto_check_app_update: bool,
     pub skipped_versions: Vec<String>,
+    // Privacy & AI-assisted discovery (inspired by xiaogit, all local-first)
+    pub privacy_personalization: bool,
+    pub privacy_record_activity: bool,
+    pub privacy_auto_ai: bool,
+    pub ai_base_url: String,
+    pub ai_model: String,
+    pub ai_daily_budget: u32,
+    pub ai_auto_interval: u32,
 }
 
 impl Default for Tweaks {
@@ -791,6 +799,13 @@ impl Default for Tweaks {
             mymemory_email: String::new(),
             auto_check_app_update: true,
             skipped_versions: Vec::new(),
+            privacy_personalization: true,
+            privacy_record_activity: true,
+            privacy_auto_ai: false,
+            ai_base_url: "https://api.deepseek.com".to_string(),
+            ai_model: "deepseek-flash".to_string(),
+            ai_daily_budget: 100_000,
+            ai_auto_interval: 20,
         }
     }
 }

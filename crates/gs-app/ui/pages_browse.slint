@@ -1,6 +1,6 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme, Strings } from "theme.slint";
-import { RepoRow } from "models.slint";
+import { RepoRow, CustomBoardRow, InterestRow } from "models.slint";
 import { AppButton, AppIcon, AppInput, Badge, Chip, IconButton, SearchInput, SectionHeader } from "widgets.slint";
 import { RepoListCard, RepoShelfCard } from "repo_card.slint";
 
@@ -18,6 +18,14 @@ export component HomePage inherits Rectangle {
     in property <bool> show-announcement: false;
     in property <string> rate-limit-text: "";
     in-out property <string> selected-topic-active: "";
+    in-out property <string> ai-explore-text: "";
+    in property <bool> ai-visible: false;
+    in property <string> ai-status-text: "";
+    in property <[RepoRow]> ai-results: [];
+    in property <[string]> ai-pick-titles: [];
+    in property <[CustomBoardRow]> custom-boards: [];
+    in property <[InterestRow]> interest-rows: [];
+    in-out property <bool> ai-explore-busy: false;
 
     callback open-repo(string);
     callback repo-action(string, string);
@@ -25,6 +33,12 @@ export component HomePage inherits Rectangle {
     callback select-topic(string);
     callback refresh-home();
     callback dismiss-announcement();
+    callback ai-explore(string);
+    callback ai-clear();
+    callback board-dialog();
+    callback select-board(string);
+    callback delete-board(string);
+    callback interest-action(string, string);
 
     ScrollView {
         width: parent.width;
@@ -87,6 +101,98 @@ export component HomePage inherits Rectangle {
                             label: Strings.search;
                             icon-name: "search";
                             clicked => { root.search-request(root.hero-query); }
+                        }
+                    }
+                }
+            }
+
+            // AI assisted discovery bar
+            Rectangle {
+                height: 48px;
+                border-radius: Theme.r-md;
+                background: Theme.card;
+                border-width: 1px;
+                border-color: Theme.border;
+                HorizontalLayout {
+                    padding-left: 14px; padding-right: 10px;
+                    spacing: 10px;
+                    alignment: center;
+                    AppIcon { name: "sparkles"; icon-size: 18px; tint: Theme.primary; }
+                    Rectangle { horizontal-stretch: 1; AppInput { width: 100%; placeholder: Strings.ai_explore_hint; text <=> root.ai-explore-text; } }
+                    AppButton {
+                        label: root.ai-explore-busy ? Strings.ai_explore_busy : Strings.ai_explore_btn;
+                        icon-name: "sparkles";
+                        small: true;
+                        variant: 1;
+                        enabled: !root.ai-explore-busy;
+                        clicked => { root.ai-explore(root.ai-explore-text); }
+                    }
+                }
+            }
+
+            // AI results panel
+            if root.ai-visible : Rectangle {
+                border-radius: Theme.r-lg;
+                background: Theme.primary-soft;
+                border-width: 1px;
+                border-color: Theme.primary;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text { text: Strings.ai_result_title + (root.ai-status-text != "" ? " · " + root.ai-status-text : ""); font-size: 14px; font-weight: 700; color: Theme.on-primary-soft; }
+                        AppButton { label: Strings.ai_clear; icon-name: "close"; small: true; variant: 2; clicked => { root.ai-clear(); } }
+                    }
+                    for r[i] in root.ai-results : HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: "\(i + 1)."; font-size: 12px; font-weight: 700; color: Theme.primary; width: 24px; }
+                        Text { text: i < root.ai-pick-titles.length ? root.ai-pick-titles[i] : ""; font-size: 12px; color: Theme.on-primary-soft; width: 120px; overflow: elide; }
+                        Rectangle { horizontal-stretch: 1; RepoListCard { item: r; repo-action(act, k) => { root.repo-action(act, k); } } }
+                    }
+                }
+            }
+
+            // Custom boards row
+            HorizontalLayout {
+                spacing: 8px;
+                height: 34px;
+                alignment: start;
+                Text { text: Strings.custom_board_title; font-size: 12px; font-weight: 700; color: Theme.text2; vertical-alignment: center; }
+                for b in root.custom-boards : Chip {
+                    label: b.name;
+                    selected: false;
+                    clicked => { root.select-board(b.id); }
+                }
+                Chip { label: "+ " + Strings.custom_board_new; selected: false; clicked => { root.board-dialog(); } }
+            }
+
+            // Interest profile panel
+            if root.interest-rows.length > 0 : Rectangle {
+                border-radius: Theme.r-md;
+                background: Theme.card;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 6px;
+                    HorizontalLayout {
+                        Text { text: Strings.interest_title; font-size: 12.5px; font-weight: 700; color: Theme.text; }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        for it in root.interest-rows : Rectangle {
+                            border-radius: Theme.r-pill;
+                            background: Theme.primary-soft;
+                            height: 26px;
+                            HorizontalLayout {
+                                padding-left: 10px; padding-right: 8px;
+                                spacing: 6px;
+                                alignment: center;
+                                Text { text: "#" + it.tag + " · " + it.score; font-size: 11.5px; color: Theme.on-primary-soft; }
+                                IconButton { icon-name: "close"; btn-size: 16px; fg: Theme.on-primary-soft; clicked => { root.interest-action("remove", it.tag); } }
+                            }
                         }
                     }
                 }

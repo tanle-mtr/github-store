@@ -41,6 +41,7 @@ pub struct Inner {
     pub mirrors: Arc<MirrorService>,
     pub downloads: Arc<DownloadManager>,
     pub installer: Arc<InstallManager>,
+    pub ai: Arc<gs_forge::AiService>,
     pub avatars: AvatarCache,
     pub state: Mutex<AppState>,
     pub secrets: Mutex<SecretsData>,
@@ -63,6 +64,7 @@ pub struct SearchParams {
     pub custom_host: String,
 }
 
+#[derive(Clone)]
 pub struct SettingsSnapshot {
     pub theme_idx: i32,
     pub accent_color: String,
@@ -78,6 +80,14 @@ pub struct SettingsSnapshot {
     pub auto_translate: bool,
     pub libre_url: String,
     pub my_email: String,
+    pub privacy_personalization: bool,
+    pub privacy_record: bool,
+    pub privacy_auto_ai: bool,
+    pub ai_base_url: String,
+    pub ai_model: String,
+    pub ai_api_key: String,
+    pub ai_budget: String,
+    pub ai_interval: String,
 }
 
 impl Controller {
@@ -95,6 +105,7 @@ impl Controller {
         mirrors: Arc<MirrorService>,
         downloads: Arc<DownloadManager>,
         installer: Arc<InstallManager>,
+        ai: Arc<gs_forge::AiService>,
         tweaks: Tweaks,
         secrets: SecretsData,
     ) -> Self {
@@ -120,6 +131,7 @@ impl Controller {
                 mirrors,
                 downloads,
                 installer,
+                ai,
                 avatars,
                 state: Mutex::new(state),
                 secrets: Mutex::new(secrets),
@@ -670,6 +682,7 @@ impl Controller {
         });
         self.update_rate_limit_ui();
         self.schedule_repo_avatars(&all_repos_for_avatars);
+        self.personalize_home_shelves();
     }
 
     pub fn schedule_repo_avatars(&self, repos: &[RepoSummary]) {
@@ -1039,6 +1052,7 @@ impl Controller {
                     if let Some(repo) = found_repo {
                         let added = c.inner.db.toggle_favourite(&repo).await.unwrap_or(false);
                         let rk = repo_key_of(&repo);
+                        c.record_discovery_event(&repo, if added { "save" } else { "unsave" }, 0);
                         c.ui_run(move |ui, ctrl| {
                             let mut st = ctrl.state_guard();
                             if added {
@@ -1223,6 +1237,7 @@ impl Controller {
             st.detail_session
         };
         let _ = self.inner.db.record_view(&repo).await;
+        self.record_discovery_event(&repo, "source", 0);
         let fresh_installed = self
             .inner
             .db
@@ -2522,6 +2537,7 @@ impl Controller {
     // ---------------- Settings ----------------
 
     pub async fn apply_setting_kind(&self, kind: &str, snapshot: SettingsSnapshot) {
+        let privacy_snapshot = snapshot.clone();
         {
             let mut st = self.state_guard();
             match kind {
@@ -2584,6 +2600,18 @@ impl Controller {
             if has_detail_open && tweaks.auto_translate_details {
                 self.trigger_translate(true);
             }
+        }
+
+        if matches!(
+            kind,
+            "privacy"
+                | "ai-save"
+                | "ai-analyze"
+                | "ai-export"
+                | "onboarding"
+                | "clear-personal-data"
+        ) {
+            self.handle_discovery_setting(kind, privacy_snapshot).await;
         }
 
         if kind == "theme" || kind == "accent" || kind == "lang" {

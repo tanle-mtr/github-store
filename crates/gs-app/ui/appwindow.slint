@@ -56,6 +56,14 @@ export component AppWindow inherits Window {
     in property <string> home-ann-title: "";
     in property <string> home-ann-body: "";
     in property <bool> home-show-ann: false;
+    in-out property <string> home-ai-text: "";
+    in property <bool> home-ai-visible: false;
+    in property <string> home-ai-status: "";
+    in property <[RepoRow]> home-ai-results: [];
+    in property <[string]> home-ai-titles: [];
+    in property <[CustomBoardRow]> home-custom-boards: [];
+    in property <[InterestRow]> home-interest-rows: [];
+    in-out property <bool> home-ai-busy: false;
     in property <string> home-rate-limit-text: "";
 
     // ---------- Search ----------
@@ -148,6 +156,15 @@ export component AppWindow inherits Window {
     in property <string> settings-token-status: "";
     in-out property <string> settings-client-id: "Ov23linTY28VFpFjFiI9";
     in property <string> settings-rate-limit: "";
+    in-out property <bool> privacy-personalization: true;
+    in-out property <bool> privacy-record: true;
+    in-out property <bool> privacy-auto-ai: false;
+    in-out property <string> ai-base-url: "";
+    in-out property <string> ai-model: "";
+    in-out property <string> ai-api-key: "";
+    in-out property <string> ai-budget-input: "100000";
+    in-out property <string> ai-interval-input: "20";
+    in-out property <string> ai-status: "";
 
     // ---------- Details ----------
     in property <RepoRow> detail-repo;
@@ -189,6 +206,8 @@ export component AppWindow inherits Window {
     in property <string> detail-review-status: "";
     in property <bool> detail-reviews-has-more: false;
     in property <bool> detail-reviews-loading: false;
+    in property <string> detail-ai-explain-text: "";
+    in property <bool> detail-ai-explain-busy: false;
 
     // ---------- Dialogs ----------
     in-out property <bool> show-login-dialog: false;
@@ -226,6 +245,18 @@ export component AppWindow inherits Window {
     in property <string> report-status: "";
 
     in-out property <bool> show-donate-dialog: false;
+    in-out property <bool> show-board-dialog: false;
+    in-out property <bool> show-guide-dialog: false;
+    in-out property <int> guide-step: 0;
+    in-out property <string> board-desc-input: "";
+    in-out property <string> board-name-input: "";
+    in-out property <string> board-query-input: "";
+    in-out property <string> board-lang-input: "";
+    in-out property <string> board-stars-input: "";
+    in-out property <string> board-days-input: "";
+    in-out property <string> board-boost-input: "";
+    in property <bool> board-generating: false;
+    in property <string> board-status-text: "";
 
     // ---------- Toast ----------
     in-out property <string> toast-text: "";
@@ -242,6 +273,14 @@ export component AppWindow inherits Window {
     callback refresh-home();
     callback select-topic(string);
     callback dismiss-announcement();
+    callback ai-explore(string);
+    callback ai-clear();
+    callback select-board(string);
+    callback delete-board(string);
+    callback interest-action(string, string);
+    callback board-generate(string);
+    callback board-save();
+    callback guide-next();
     callback cycle-theme();
 
     callback app-action(string, string);
@@ -518,12 +557,26 @@ export component AppWindow inherits Window {
                         announcement-title: root.home-ann-title;
                         announcement-body: root.home-ann-body;
                         show-announcement: root.home-show-ann;
+                ai-explore-text <=> root.home-ai-text;
+                ai-visible: root.home-ai-visible;
+                ai-status-text: root.home-ai-status;
+                ai-results: root.home-ai-results;
+                ai-pick-titles: root.home-ai-titles;
+                ai-explore-busy <=> root.home-ai-busy;
+                custom-boards: root.home-custom-boards;
+                interest-rows: root.home-interest-rows;
                         rate-limit-text: root.home-rate-limit-text;
                         repo-action(a, k) => { root.repo-action(a, k); }
                         search-request(q) => { root.search-request(q); }
                         select-topic(t) => { root.select-topic(t); }
                         refresh-home() => { root.refresh-home(); }
                         dismiss-announcement() => { root.dismiss-announcement(); }
+                ai-explore(t) => { root.ai-explore(t); }
+                ai-clear() => { root.ai-clear(); }
+                board-dialog() => { root.show-board-dialog = true; }
+                select-board(id) => { root.select-board(id); }
+                delete-board(id) => { root.delete-board(id); }
+                interest-action(a, t) => { root.interest-action(a, t); }
                     }
 
                     // Search
@@ -679,6 +732,15 @@ export component AppWindow inherits Window {
                         remove-host-token(h) => { root.remove-host-token(h); }
                         open-url(u) => { root.open-url(u); }
                         open-donate() => { root.open-donate(); }
+                privacy-personalization <=> root.privacy-personalization;
+                privacy-record <=> root.privacy-record;
+                privacy-auto-ai <=> root.privacy-auto-ai;
+                ai-base-url <=> root.ai-base-url;
+                ai-model <=> root.ai-model;
+                ai-api-key <=> root.ai-api-key;
+                ai-status <=> root.ai-status;
+                ai-budget <=> root.ai-budget-input;
+                ai-interval <=> root.ai-interval-input;
                     }
 
                     // Details overlay inside content area
@@ -701,6 +763,8 @@ export component AppWindow inherits Window {
                         translate-busy: root.detail-translate-busy;
                         has-translation: root.detail-has-translation;
                         show-translated: root.detail-show-translated;
+            ai-explain-text: root.detail-ai-explain-text;
+            ai-explain-busy: root.detail-ai-explain-busy;
                         releases: root.detail-releases;
                         release-lines: root.detail-release-lines;
                         selected-line <=> root.detail-selected-line;
@@ -814,6 +878,29 @@ export component AppWindow inherits Window {
         busy: root.self-update-busy;
         ready: root.self-update-ready;
         action(a) => { root.self-update-action(a); }
+    }
+
+    if root.show-board-dialog : BoardDialog {
+        width: root.width; height: root.height;
+        desc-input <=> root.board-desc-input;
+        name-input <=> root.board-name-input;
+        query-input <=> root.board-query-input;
+        lang-input <=> root.board-lang-input;
+        stars-input <=> root.board-stars-input;
+        days-input <=> root.board-days-input;
+        boost-input <=> root.board-boost-input;
+        generating: root.board-generating;
+        status-text: root.board-status-text;
+        close() => { root.show-board-dialog = false; }
+        generate(t) => { root.board-generate(t); }
+        save() => { root.board-save(); }
+    }
+
+    if root.show-guide-dialog : GuideDialog {
+        width: root.width; height: root.height;
+        step: root.guide-step;
+        close() => { root.show-guide-dialog = false; }
+        next() => { root.guide-next(); }
     }
 
     // Toast notification (auto hides via Timer)

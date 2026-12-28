@@ -615,3 +615,105 @@ export component SelfUpdateDialog inherits Rectangle {
         }
     }
 }
+
+export component BoardDialog inherits Rectangle {
+    in-out property <string> desc-input: "";
+    in-out property <string> name-input: "";
+    in-out property <string> query-input: "";
+    in-out property <string> lang-input: "";
+    in-out property <string> stars-input: "";
+    in-out property <string> days-input: "";
+    in-out property <string> boost-input: "";
+    in property <bool> generating: false;
+    in property <string> status-text: "";
+    callback close();
+    callback generate(string);
+    callback save();
+
+    Rectangle {
+        background: Theme.scrim;
+        TouchArea { clicked => { root.close(); } }
+    }
+    Rectangle {
+        width: min(520px, parent.width - 40px);
+        height: min(620px, parent.height - 40px);
+        border-radius: Theme.r-lg;
+        background: Theme.card;
+        border-width: 1px;
+        border-color: Theme.border;
+        VerticalLayout {
+            padding: 22px;
+            spacing: 12px;
+            HorizontalLayout {
+                alignment: space-between;
+                Text { text: Strings.board_dialog_title; font-size: 18px; font-weight: 700; color: Theme.text; }
+                IconButton { icon-name: "close"; clicked => { root.close(); } }
+            }
+            Text { text: Strings.board_desc_label; font-size: 12.5px; font-weight: 600; color: Theme.text2; }
+            AppTextArea { placeholder: Strings.board_desc_hint; text <=> root.desc-input; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                AppButton { label: root.generating ? Strings.board_gen_busy : Strings.board_ai_generate; icon-name: "sparkles"; small: true; variant: 1; enabled: !root.generating; clicked => { root.generate(root.desc-input); } }
+            }
+            if root.status-text != "" : Text { text: root.status-text; font-size: 11.5px; color: Theme.primary; wrap: word-wrap; }
+            Text { text: Strings.board_name; font-size: 12px; color: Theme.text2; }
+            AppInput { text <=> root.name-input; }
+            Text { text: Strings.board_query; font-size: 12px; color: Theme.text2; }
+            AppInput { text <=> root.query-input; }
+            HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout { spacing: 3px; Text { text: Strings.board_lang; font-size: 11.5px; color: Theme.text2; } AppInput { text <=> root.lang-input; } }
+                VerticalLayout { spacing: 3px; Text { text: Strings.board_stars; font-size: 11.5px; color: Theme.text2; } AppInput { text <=> root.stars-input; } }
+                VerticalLayout { spacing: 3px; Text { text: Strings.board_days; font-size: 11.5px; color: Theme.text2; } AppInput { text <=> root.days-input; } }
+            }
+            Text { text: Strings.board_boost; font-size: 12px; color: Theme.text2; }
+            AppInput { text <=> root.boost-input; }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                AppButton { label: Strings.cancel; small: true; variant: 2; clicked => { root.close(); } }
+                AppButton { label: Strings.board_save; icon-name: "check"; small: true; variant: 0; clicked => { root.save(); } }
+            }
+        }
+    }
+}
+
+export component GuideDialog inherits Rectangle {
+    in-out property <int> step: 0;
+    callback next();
+    callback close();
+
+    Rectangle {
+        background: Theme.scrim;
+        TouchArea { clicked => { root.close(); } }
+    }
+    Rectangle {
+        width: min(520px, parent.width - 40px);
+        border-radius: Theme.r-lg;
+        background: Theme.card;
+        border-width: 1px;
+        border-color: Theme.border;
+        VerticalLayout {
+            padding: 24px;
+            spacing: 14px;
+            HorizontalLayout {
+                AppIcon { name: "sparkles"; icon-size: 24px; tint: Theme.primary; }
+                Text { text: Strings.guide_title; font-size: 19px; font-weight: 800; color: Theme.text; vertical-alignment: center; }
+            }
+            Text {
+                text: root.step == 0 ? Strings.guide_1 : (root.step == 1 ? Strings.guide_2 : (root.step == 2 ? Strings.guide_3 : Strings.guide_4));
+                font-size: 13.5px;
+                color: Theme.text2;
+                wrap: word-wrap;
+                height: 80px;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Rectangle { horizontal-stretch: 1; }
+                AppButton { label: Strings.guide_skip; small: true; variant: 2; clicked => { root.close(); } }
+                AppButton { label: root.step >= 3 ? Strings.guide_done : Strings.guide_next; icon-name: "chevron-right"; small: true; variant: 0; clicked => { root.next(); } }
+            }
+        }
+    }
+}

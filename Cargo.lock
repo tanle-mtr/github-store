@@ -1884,7 +1884,7 @@ dependencies = [
 
 [[package]]
 name = "github-store"
-version = "1.1.1"
+version = "1.2.0"
 dependencies = [
  "anyhow",
  "arboard",
@@ -2030,7 +2030,7 @@ dependencies = [
 
 [[package]]
 name = "gs-domain"
-version = "1.1.1"
+version = "1.2.0"
 dependencies = [
  "chrono",
  "regex",
@@ -2043,7 +2043,7 @@ dependencies = [
 
 [[package]]
 name = "gs-download"
-version = "1.1.1"
+version = "1.2.0"
 dependencies = [
  "chrono",
  "dirs",
@@ -2065,7 +2065,7 @@ dependencies = [
 
 [[package]]
 name = "gs-forge"
-version = "1.1.1"
+version = "1.2.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2084,7 +2084,7 @@ dependencies = [
 
 [[package]]
 name = "gs-install"
-version = "1.1.1"
+version = "1.2.0"
 dependencies = [
  "chrono",
  "dirs",
@@ -2108,7 +2108,7 @@ dependencies = [
 
 [[package]]
 name = "gs-store"
-version = "1.1.1"
+version = "1.2.0"
 dependencies = [
  "aes-gcm",
  "chrono",

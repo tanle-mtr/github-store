@@ -59,6 +59,23 @@ export component SettingsPage inherits Rectangle {
     callback remove-host-token(string);
     callback open-url(string);
     callback open-donate();
+    in-out property <bool> privacy-personalization: true;
+    in-out property <bool> privacy-record: true;
+    in-out property <bool> privacy-auto-ai: false;
+    in-out property <string> ai-base-url: "";
+    in-out property <string> ai-model: "";
+    in-out property <string> ai-api-key: "";
+    in-out property <string> ai-budget: "100000";
+    in-out property <string> ai-interval: "20";
+    in-out property <string> ai-status: "";
+    in-out property <string> board-desc-input: "";
+    in-out property <string> board-name-input: "";
+    in-out property <string> board-query-input: "";
+    in-out property <string> board-lang-input: "";
+    in-out property <string> board-stars-input: "";
+    in-out property <string> board-days-input: "";
+    in-out property <string> board-boost-input: "";
+    in property <bool> board-generating: false;
 
     ScrollView {
         width: parent.width;
@@ -345,6 +362,72 @@ export component SettingsPage inherits Rectangle {
                     }
                     if root.proxy-status != "" : Text { text: root.proxy-status; font-size: 12px; color: Theme.success; }
                     HorizontalLayout { alignment: space-between; Text { text: Strings.backend_enable; font-size: 13px; color: Theme.text; } Switch { checked: root.backend-enabled; toggled => { root.backend-enabled = self.checked; root.setting-changed("switches"); } } }
+                }
+            }
+
+            // Privacy & Data card
+            Rectangle {
+                border-radius: Theme.r-lg;
+                background: Theme.card;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Text { text: Strings.privacy_title; font-size: 16px; font-weight: 700; color: Theme.text; }
+                    HorizontalLayout { alignment: space-between; Text { text: Strings.privacy_personalization; font-size: 13px; color: Theme.text; } Switch { checked: root.privacy-personalization; toggled => { root.privacy-personalization = self.checked; root.setting-changed("privacy"); } } }
+                    HorizontalLayout { alignment: space-between; Text { text: Strings.privacy_record; font-size: 13px; color: Theme.text; } Switch { checked: root.privacy-record; toggled => { root.privacy-record = self.checked; root.setting-changed("privacy"); } } }
+                    HorizontalLayout { alignment: space-between; Text { text: Strings.privacy_auto_ai; font-size: 13px; color: Theme.text; } Switch { checked: root.privacy-auto-ai; toggled => { root.privacy-auto-ai = self.checked; root.setting-changed("privacy"); } } }
+                    Text { text: Strings.privacy_hint; font-size: 11.5px; color: Theme.muted; wrap: word-wrap; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        AppButton { label: Strings.privacy_onboarding; icon-name: "sparkles"; small: true; variant: 2; clicked => { root.setting-changed("onboarding"); } }
+                        AppButton { label: Strings.privacy_clear_data; icon-name: "trash"; small: true; variant: 2; clicked => { root.setting-changed("clear-personal-data"); } }
+                    }
+                }
+            }
+
+            // AI & Recommendations card
+            Rectangle {
+                border-radius: Theme.r-lg;
+                background: Theme.card;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 10px;
+                    Text { text: Strings.ai_settings_title; font-size: 16px; font-weight: 700; color: Theme.text; }
+                    Text { text: Strings.ai_settings_hint; font-size: 11.5px; color: Theme.muted; wrap: word-wrap; }
+                    Text { text: Strings.ai_base_url; font-size: 12px; color: Theme.text2; }
+                    AppInput { placeholder: "https://api.deepseek.com"; text <=> root.ai-base-url; }
+                    Text { text: Strings.ai_model; font-size: 12px; color: Theme.text2; }
+                    AppInput { placeholder: "deepseek-flash"; text <=> root.ai-model; }
+                    Text { text: Strings.ai_api_key; font-size: 12px; color: Theme.text2; }
+                    AppInput { placeholder: "sk-..."; text <=> root.ai-api-key; }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            spacing: 4px;
+                            horizontal-stretch: 1;
+                            Text { text: Strings.ai_budget; font-size: 11.5px; color: Theme.text2; }
+                            AppInput { text <=> root.ai-budget; }
+                        }
+                        VerticalLayout {
+                            spacing: 4px;
+                            horizontal-stretch: 1;
+                            Text { text: Strings.ai_interval; font-size: 11.5px; color: Theme.text2; }
+                            AppInput { text <=> root.ai-interval; }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        AppButton { label: Strings.ai_test; icon-name: "sparkles"; small: true; variant: 1; clicked => { root.setting-changed("ai-save"); } }
+                        AppButton { label: Strings.ai_analyze; small: true; variant: 2; clicked => { root.setting-changed("ai-analyze"); } }
+                        AppButton { label: Strings.ai_export_script; icon-name: "download"; small: true; variant: 2; clicked => { root.setting-changed("ai-export"); } }
+                    }
+                    if root.ai-status != "" : Text { text: root.ai-status; font-size: 11.5px; color: Theme.primary; wrap: word-wrap; }
                 }
             }
 

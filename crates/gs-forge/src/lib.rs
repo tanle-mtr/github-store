@@ -1,3 +1,4 @@
+pub mod ai;
 pub mod auth;
 pub mod forgejo;
 pub mod github;
@@ -6,6 +7,7 @@ pub mod mirror;
 pub mod reviews;
 pub mod translate;
 
+pub use ai::{AiConfig, AiPick, AiResult, AiService};
 pub use auth::AuthService;
 pub use forgejo::{ForgeRegistry, ForgejoClient};
 pub use github::GitHubService;

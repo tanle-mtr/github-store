@@ -4,6 +4,7 @@ pub mod asset_ownership;
 pub mod asset_platform;
 pub mod asset_selector;
 pub mod asset_variant;
+pub mod discovery;
 pub mod mirror_rewriter;
 pub mod release_lines;
 pub mod repo_id_codec;

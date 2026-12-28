@@ -210,7 +210,11 @@ impl Controller {
         let kind = kind.to_string();
         let tags: Vec<String> = gs_domain::utils::discovery::facets(repo);
         self.bg(move |c| async move {
-            let _ = c.inner.db.record_activity(&key, kind, &tags, seconds).await;
+            let _ = c
+                .inner
+                .db
+                .record_activity(&key, &kind, &tags, seconds)
+                .await;
             let (auto, interval) = {
                 let t = &c.state_guard().tweaks;
                 (
